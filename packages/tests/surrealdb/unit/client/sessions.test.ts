@@ -296,6 +296,19 @@ describe("what a session shows of itself", () => {
         expect(Object.isFrozen(given)).toBe(false);
     });
 
+    test("use sends the namespace and the database it is given, in that order", async () => {
+        const { calls, using } = client(answered("signin", "t"));
+        const exit = await using((db) =>
+            Effect.gen(function* () {
+                yield* db.use({ namespace: Namespace("app"), database: Database("main") });
+                return [yield* db.namespace, yield* db.database];
+            }),
+        );
+        if (!Exit.isSuccess(exit)) throw new Error(Cause.pretty(exit.cause));
+        expect(calls.map((call) => [call.method, call.params])).toEqual([["use", ["app", "main"]]]);
+        expect(exit.value).toEqual([Namespace("app"), Database("main")]);
+    });
+
     test("its state is read as the server answered it, and a copy of its variables", async () => {
         const { using } = client(answered("signin", "t"));
         const exit = await using((db) =>
