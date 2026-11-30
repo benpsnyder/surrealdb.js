@@ -15,7 +15,13 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import { AccessName, AccessToken, Database, Namespace } from "../../../../sdk/src/Brand.ts";
+import {
+    AccessName,
+    AccessToken,
+    Database,
+    Namespace,
+    RefreshToken,
+} from "../../../../sdk/src/Brand.ts";
 import * as Capability from "../../../../sdk/src/Capability.ts";
 import {
     SurrealAuthResolverError,
@@ -356,6 +362,23 @@ describe("reset and revoke", () => {
         });
         expect((await held())?.refresh).toBeUndefined();
         expect((await held())?.access).toBeDefined();
+    });
+
+    test("revoke with tokens sends those tokens, not the session's, and keeps its own", async () => {
+        const { calls, held, using } = client(
+            answered("signin", { access: "a-1", refresh: "r-1" }),
+        );
+        const given = {
+            access: AccessToken(Redacted.make("a-2")),
+            refresh: RefreshToken(Redacted.make("r-2")),
+        };
+        const exit = await using((db) => Effect.andThen(db.signin(root), db.revoke(given)));
+        expect(Exit.isSuccess(exit)).toBe(true);
+        expect(calls.at(-1)).toMatchObject({
+            method: "revoke",
+            params: [{ access: "a-2", refresh: "r-2" }],
+        });
+        expect((await held())?.refresh).toBeDefined();
     });
 
     test("authenticate as another identity lets go of the previous refresh token", async () => {
