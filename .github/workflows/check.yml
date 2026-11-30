@@ -673,11 +673,15 @@ jobs:
       - name: Install dependencies
         run: bun ci
 
-      - name: Build SQON, the connection machine and the SDK
+      # The engines too: `integration/codec/installed-engines.test.ts` installs the built
+      # `surrealdb`, `@surrealdb/node` and `@surrealdb/wasm` as a user does.
+      - name: Build SQON, the connection machine, the SDK and the engines
         run: |
           bun run build:sqon
           bun run build:connection
           bun run build:sdk
+          bun run build:node
+          bun run build:wasm
 
       - name: Run the suites under Node
         run: bun run v3:runtime:node:suites ${{ matrix.set }}
