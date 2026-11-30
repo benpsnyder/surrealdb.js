@@ -21,6 +21,8 @@ const sent: Array<Sent> = [];
 let aborted = 0;
 /** Whether the fake answers at once, or never. */
 let answers = true;
+/** The status and status text the fake answers with. */
+let answer = { status: 200, statusText: "OK" };
 
 /** What the client reads of a browser's `ProgressEvent`, which this runtime lacks. */
 interface ProgressFields {
@@ -65,7 +67,8 @@ class FakeXhr {
                 this.upload.onprogress?.({ lengthComputable: true, loaded, total: size });
             progress(Math.floor(size / 2));
             progress(size);
-            this.status = 200;
+            this.status = answer.status;
+            this.statusText = answer.statusText;
             this.response = new ArrayBuffer(0);
             this.onload?.();
         });
@@ -91,6 +94,7 @@ afterEach(() => {
     sent.length = 0;
     aborted = 0;
     answers = true;
+    answer = { status: 200, statusText: "OK" };
 });
 
 const site = (ownFetch: boolean, fetched: Array<string>): EndpointSite => ({
@@ -160,6 +164,26 @@ describe("an upload with progress in a browser", () => {
         expect(sent[0]?.body).toBe(sql);
         const size = new TextEncoder().encode(sql).byteLength;
         expect(events.at(-1)).toEqual({ loaded: size, total: size });
+    });
+
+    test("the answer keeps the status text XMLHttpRequest gives, and has none when it gives none (2.2.2 HttpConnectionError#statusText)", async () => {
+        Reflect.set(globalThis, "XMLHttpRequest", FakeXhr);
+        const upload = () =>
+            Effect.runPromise(
+                askEndpoint(site(true, []), {
+                    method: "POST",
+                    path: "/import",
+                    headers: {},
+                    body: sql,
+                    recheck: () => undefined,
+                    uploadProgress: () => undefined,
+                }),
+            );
+        answer = { status: 413, statusText: "Payload Too Large" };
+        const refused = await upload();
+        expect([refused.status, refused.statusText]).toEqual([413, "Payload Too Large"]);
+        answer = { status: 413, statusText: "" };
+        expect("statusText" in (await upload())).toBe(false);
     });
 
     test("a header fetch would refuse is refused before XMLHttpRequest sends anything", async () => {
