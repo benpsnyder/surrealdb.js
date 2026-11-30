@@ -1,5 +1,7 @@
 # Traceability
 
+Commit ids here that no branch holds name the history before `v3-effect` was squashed into one commit per alpha: see the History note of [`GOAL.md`](GOAL.md).
+
 One row for every decision in [`DECISIONS.md`](DECISIONS.md): what enforces it, the file that holds the proof, and the state of that proof on this commit. [`TYPES.md`](TYPES.md) explains the kinds of proof and their order.
 
 This file is a record of evidence. It does not say that the SDK is validated, qualified or compliant with any standard. A user who needs that makes the assessment, and can start from the rows below: each names a file to read and a command to run.

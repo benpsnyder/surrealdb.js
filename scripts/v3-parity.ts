@@ -16,9 +16,9 @@
  *   `SurrealEvents`, one row each, and the package's export conditions;
  * - every test file and type-test file at 2.2.2, commit `00f3b28`, read from git.
  *
- * The 2.x source is read from git at `frozen`, the last commit before the switch deleted it, as
- * it stood there. It differs from 2.2.2 only in the eight lines the TypeScript 7.1 merge changed
- * in `engine/rpc.ts`.
+ * The 2.x source is read from git at `frozen`, 2.2.2 as released on `main`. The six exports
+ * of the strict wire check, which the port added to the 2.x code before the switch, are not
+ * parts of it.
  *
  * The check fails on a part with no row, on a row for a part that does not exist, on a part
  * with two rows, on a lane that is not one of `v3/GOAL.md`, on a status other than `todo`,
@@ -44,8 +44,8 @@ import ts from "typescript";
 
 export const release = "00f3b28";
 
-/** The last commit with the 2.x source, before the switch deleted it. */
-export const frozen = "37ed3c6";
+/** The commit whose 2.x source is read: 2.2.2 as released, on `main`, the same commit as `release`. */
+export const frozen = release;
 
 /**
  * Writes the 2.x source at `frozen` into a new temporary directory and gives its path, so that
