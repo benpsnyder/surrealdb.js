@@ -36,6 +36,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import {
     Capability,
+    isTransactionConflict,
     type LiveQueryId,
     type RpcMethod,
     readServerError,
@@ -503,6 +504,26 @@ const uuidOf = (answer: unknown): Uuid | undefined => {
 /** How long the call that undoes a late answer waits, as the client's clean-ups wait. */
 const undoLimit = Duration.seconds(5);
 
+/**
+ * How many times an undo is handed to the engine, at most, while the engine refuses it with a
+ * transaction conflict, as the client bounds its clean-ups. A refused undo did nothing.
+ */
+const undoAttempts = 3;
+
+/**
+ * Whether an answer is a refusal by a transaction conflict: the error of a statement of a
+ * query's answer, read by its kind, never its message.
+ */
+const refusedByConflict = (answer: unknown): boolean =>
+    Array.isArray(answer) &&
+    answer.some(
+        (statement: unknown) =>
+            typeof statement === "object" &&
+            statement !== null &&
+            Reflect.get(statement, "status") === "ERR" &&
+            isTransactionConflict(readServerError(statement)),
+    );
+
 /** Whether a call was handed to the engine, for the `sent` of its timeout. */
 interface Attempt {
     handed: boolean;
@@ -672,13 +693,33 @@ export const shapesOf = (native: NativeEngine): Effect.Effect<EngineShapes, neve
         };
 
         /**
-         * The call that undoes a late answer, sent once, as the WebSocket transport's clean-ups
-         * are (decision 21): within the clean-up limit, and a failure or a timeout is logged as
-         * a warning, never tried again.
+         * Hands the engine an undo, and again while it refuses it with a transaction conflict,
+         * `undoAttempts` times in all. Any other answer ends it.
+         */
+        const sendUndo = (
+            call: Transport.Call,
+            left: number,
+        ): Effect.Effect<unknown, EngineCallFailure> =>
+            Effect.matchEffect(send(call), {
+                onFailure: (error) =>
+                    left > 1 && isTransactionConflict(error)
+                        ? sendUndo(call, left - 1)
+                        : Effect.fail(error),
+                onSuccess: (answer) =>
+                    left > 1 && refusedByConflict(answer)
+                        ? sendUndo(call, left - 1)
+                        : Effect.succeed(answer),
+            });
+
+        /**
+         * The call that undoes a late answer, as the WebSocket transport's clean-ups are
+         * (decision 21): within the clean-up limit, sent again only while the engine refuses it
+         * with a transaction conflict, a bounded number of times, and a failure or a timeout is
+         * logged as a warning, never tried again.
          */
         const undoOnce = (call: Transport.Call): Effect.Effect<void> =>
             Effect.ignore(
-                Effect.timeoutOrElse(send(call), {
+                Effect.timeoutOrElse(sendUndo(call, undoAttempts), {
                     duration: undoLimit,
                     orElse: () =>
                         Effect.logWarning(
