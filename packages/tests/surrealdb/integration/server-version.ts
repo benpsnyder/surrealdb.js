@@ -118,13 +118,14 @@ export const mislabelledConflicts: ServerDefect = {
 };
 
 /**
- * Two transactions on two connections that update one record at once: SurrealDB 2.2.7 commits
- * both, most of the time, and one update is lost with no conflict reported. 2.3.7 is the first
- * version seen to report the conflict every time; 2.2.2's own test of this ran only from 3.0.
+ * Two transactions on two connections that update one record at once: SurrealDB 2.2.7 answers
+ * both as committed, most of the time, yet keeps only one of the two updates, and reports no
+ * conflict. 2.3.7 is the first version seen to report the conflict every time; 2.2.2's own test
+ * of this ran only from 3.0.
  */
 export const conflictsReported: ServerGate = {
     from: "2.3.7",
-    reason: "the server commits both of two overlapping transactions on one record and reports no conflict, most of the time",
+    reason: "the server acknowledges both of two overlapping transactions on one record but keeps only one's update, and reports no conflict, most of the time",
 };
 
 /**
