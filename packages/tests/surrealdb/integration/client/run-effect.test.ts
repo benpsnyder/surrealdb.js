@@ -23,6 +23,7 @@ import {
 import * as Facade from "../../../../sdk/src/promise/index.ts";
 import { reason } from "../../unit/promise/support.ts";
 import { startHookLimit } from "../limits.ts";
+import { sessions, testOn } from "../server-version.ts";
 import { type Server, start } from "./server.ts";
 
 let server: Server;
@@ -80,13 +81,17 @@ const exercise = async <S>(db: Facade.PromiseSession<S>, session: Facade.Promise
 };
 
 describe("runEffect on a client and on a session, against SurrealDB", () => {
-    test("on ws: each program reaches its own session, and settles as a call does", async () => {
-        const url: WebSocketUrl = `ws://127.0.0.1:${server.port}/rpc`;
-        await using db = await Facade.SurrealClient.connect(url, { auth: root });
-        await prepare(db);
-        await using session = await db.newSession({ auth: root });
-        await exercise(db, session);
-    });
+    // A second session over WebSocket needs the server's own sessions, from SurrealDB 3.0.0.
+    testOn(sessions)(
+        "on ws: each program reaches its own session, and settles as a call does",
+        async () => {
+            const url: WebSocketUrl = `ws://127.0.0.1:${server.port}/rpc`;
+            await using db = await Facade.SurrealClient.connect(url, { auth: root });
+            await prepare(db);
+            await using session = await db.newSession({ auth: root });
+            await exercise(db, session);
+        },
+    );
 
     test("on node: each program reaches its own session, and settles as a call does", async () => {
         await using db = await Facade.SurrealClient.connect(
