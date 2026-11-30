@@ -463,6 +463,12 @@ describe("pgsql and mysql", () => {
             Effect.gen(function* () {
                 yield* db.pgsql("SELECT 1");
                 yield* db.pgsql("SELECT $1", { variables: { _1: 1 } });
+                yield* db.pgsql("SELECT 1", { rowMode: "array", valueMode: "text" });
+                yield* db.mysql("SELECT 1", {
+                    atomic: true,
+                    isolation: "serializable",
+                    readOnly: true,
+                });
                 return yield* db.mysql(["SELECT 1", { text: "SELECT ?", vars: { _1: 2 } }], {
                     atomic: true,
                 });
@@ -472,6 +478,11 @@ describe("pgsql and mysql", () => {
         expect(calls.map((call) => [call.method, call.params])).toEqual([
             ["pgsql", ["SELECT 1"]],
             ["pgsql", ["SELECT $1", { _1: 1 }]],
+            ["pgsql", ["SELECT 1", null, { rowMode: "array", valueMode: "text" }]],
+            [
+                "mysql",
+                ["SELECT 1", null, { atomic: true, isolation: "serializable", readOnly: true }],
+            ],
             [
                 "mysql",
                 [["SELECT 1", { text: "SELECT ?", vars: { _1: 2 } }], null, { atomic: true }],
