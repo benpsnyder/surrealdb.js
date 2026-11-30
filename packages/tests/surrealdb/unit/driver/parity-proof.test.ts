@@ -237,6 +237,12 @@ describe("--require-proof, a title a template gives", () => {
         'const elsewhere = "gt";',
         "const operations = { select: 1, create: 2 };",
         'test.each(Object.keys(operations))("%s: a shorter limit fails it", () => {});',
+        'for (const answer of ["sync", "async"]) {',
+        [
+            "    test(`answers $",
+            '{answer === "sync" ? "at once" : "later"} and decodes`, () => {});',
+        ].join(""),
+        "}",
     ].join("\n");
 
     test("a template literal's or test.each's title matches what its table or loop gives", () => {
@@ -246,6 +252,9 @@ describe("--require-proof, a title a template gives", () => {
         expect(templatedTitleOf(file, "ne writes its value")).toBe(true);
         expect(templatedTitleOf(file, "case 2 of 100% is run")).toBe(true);
         expect(templatedTitleOf(file, "create: a shorter limit fails it")).toBe(true);
+        // A literal inside the slot is a value it gives.
+        expect(templatedTitleOf(file, "answers at once and decodes")).toBe(true);
+        expect(templatedTitleOf(file, "answers later and decodes")).toBe(true);
         // The template as written names the test, every case of it.
         expect(templatedTitleOf(file, "%s writes its value")).toBe(true);
     });
@@ -258,6 +267,7 @@ describe("--require-proof, a title a template gives", () => {
         expect(templatedTitleOf(file, "case 3 of 100% is run")).toBe(false);
         expect(templatedTitleOf(file, "case 1 of 1002 is run")).toBe(false);
         expect(templatedTitleOf(file, "update: a shorter limit fails it")).toBe(false);
+        expect(templatedTitleOf(file, "answers never and decodes")).toBe(false);
     });
 
     test("text the template does not give is no match, and a title with no slot is not a template", () => {

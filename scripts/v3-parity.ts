@@ -542,7 +542,12 @@ const writtenValues = (code: string): ReadonlySet<string> => {
     const values = new Set<string>();
     for (const match of code.matchAll(/(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g)) {
         const body = match[2] ?? "";
-        if (match[1] === "`" && body.includes("${")) continue;
+        if (match[1] === "`" && body.includes("${")) {
+            // The literals in its slots are written too: `${a ? "x" : "y"}` gives "x" or "y".
+            for (const slot of body.matchAll(/\$\{([^}]*)\}/g))
+                for (const value of writtenValues(slot[1] ?? "")) values.add(value);
+            continue;
+        }
         values.add(body.replace(/\\(.)/g, "$1"));
     }
     for (const match of code.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?![\w.])/g)) values.add(match[0]);
