@@ -141,8 +141,13 @@ const reported = (): Report => {
     return report;
 };
 
+// The WASM engine runs where its loader can fetch its `.wasm`: under Bun, not Node (see the
+// consumer). Its bundle is checked below on every runtime.
+const engines =
+    process.versions.bun === undefined ? (["node"] as const) : (["node", "wasm"] as const);
+
 describe("an engine, installed, decodes into the classes `surrealdb` exports", () => {
-    for (const engine of ["node", "wasm"] as const) {
+    for (const engine of engines) {
         test(`${engine}: every value has the prototype of the core's class`, () => {
             const values = reported()[engine];
             const wrong = Object.entries(values).flatMap(([name, seen]) =>

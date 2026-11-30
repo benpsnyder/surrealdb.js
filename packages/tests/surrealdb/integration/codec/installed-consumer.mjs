@@ -97,9 +97,13 @@ const ask = (layer, signin) =>
         ),
     );
 
+// Under Node, the WASM engine's loader fetches its `.wasm` by a file URL, which Node's `fetch`
+// does not support: it runs under Bun here, and in browsers in its own jobs.
 const out = {
     node: await ask(NodeEngine.layer({ storage: "memory" })),
-    wasm: await ask(WasmEngine.layerLocal({ storage: "memory" })),
+    ...(process.versions.bun === undefined
+        ? {}
+        : { wasm: await ask(WasmEngine.layerLocal({ storage: "memory" })) }),
 };
 if (process.env.WS_URL !== undefined) {
     out.ws = await ask(core.WebSocketTransport.layer(process.env.WS_URL), {
