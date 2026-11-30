@@ -45,7 +45,7 @@ import {
 import { committedLayers } from "../conformance/layers.ts";
 import { type Expected, judge } from "./judge.ts";
 import { serverStartLimit, startHookLimit } from "./limits.ts";
-import { gatedBy, type ServerNeed } from "./server-version.ts";
+import { gatedBy, type ServerNeed, serverFlags } from "./server-version.ts";
 import { notRunnable } from "./skip.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -340,6 +340,8 @@ export const server = async (): Promise<Server> => {
             "root",
             "--bind",
             `127.0.0.1:${port}`,
+            // An experimental capability a test uses, where the version needs it enabled.
+            ...serverFlags,
             "memory",
         ],
         { cwd: folder, stdout: "ignore", stderr: "ignore" },

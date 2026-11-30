@@ -129,15 +129,15 @@ export const conflictsReported: ServerGate = {
 };
 
 /**
- * The RPC method `gql` on 3.2.0: run there, every call is answered "Experimental capability `gql`
- * is not enabled", a SurrealNotAllowedError, as the suite's server enables no experimental
- * capability. 2.2.2's suite passed there only because it started its server with
- * `SURREAL_CAPS_ALLOW_EXPERIMENTAL=*`. 3.3.4 serves `gql` without the capability.
+ * The flags the suite's server is started with on this version. SurrealDB 3.2.0 serves the RPC
+ * method `gql` only as an experimental capability: without `--allow-experimental=gql` every call
+ * is answered "Experimental capability `gql` is not enabled", a SurrealNotAllowedError, and
+ * 2.2.2's suite enabled it with `SURREAL_CAPS_ALLOW_EXPERIMENTAL=*`. 3.3.4 serves `gql` without
+ * the flag and still takes it. 2.2.7, 2.3.7, 2.7.0, 3.0.0, 3.1.0 and 4.0.0 refuse to start with it,
+ * "invalid experimental target name", so it is given from 3.2.0 and before 4.0.0 only.
  */
-export const experimentalGql: ServerDefect = {
-    versions: ["3.2.0"],
-    reason: "the server serves gql only as an experimental capability, which the suite's server does not enable",
-};
+export const serverFlags: ReadonlyArray<string> =
+    !serverBefore("3.2.0") && serverBefore("4.0.0") ? ["--allow-experimental=gql"] : [];
 
 /** An error of the server with a kind of its own: 2.x servers give a message and no kind. */
 export const structuredErrors: ServerGate = {
