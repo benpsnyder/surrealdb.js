@@ -4,12 +4,11 @@
  * the version and the reason in its name (`skip.ts`), so the report shows what was not run.
  */
 import { test } from "bun:test";
+import { versionText } from "./harness-host.ts";
 import { notRunnable } from "./skip.ts";
 
-const executable = process.env.SURREAL_EXECUTABLE_PATH ?? "surreal";
-
 const read = (): readonly [number, number, number] => {
-    const output = Bun.spawnSync([executable, "version"]).stdout.toString();
+    const output = versionText();
     const match = /(\d+)\.(\d+)\.(\d+)/.exec(output);
     if (match === null)
         throw new Error(`could not read a version from \`surreal version\`: ${output}`);
