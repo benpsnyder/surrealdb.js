@@ -623,13 +623,11 @@ jobs:
   # version scripts/v3-runtime-node-suites.ts pins and fetched by bunx, runs the bun:test files
   # through the adapters of packages/tests/surrealdb/runtime/suites. The tests that hold only
   # under Bun are listed there with their reasons. The server is the newest release the
-  # integration job tests.
+  # integration job tests. Both sets gate: a test that fails, or a failure outside any test,
+  # fails the job.
   node-suites:
     name: Suites on Node (${{ matrix.set }})
     runs-on: ubuntu-latest
-    # Experimental until its exit code is clean on every push: it is extra coverage for check 11,
-    # and the suites under Bun in the test job are the gate.
-    continue-on-error: true
     timeout-minutes: 20
     strategy:
       fail-fast: false
