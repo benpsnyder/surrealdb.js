@@ -1,0 +1,37 @@
+{
+    "name": "@surrealdb/node",
+    "version": "4.0.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/surrealdb/surrealdb.js.git"
+    },
+    "peerDependencies": {
+        "effect": "^4.1.7",
+        "surrealdb": "^3.0.0-0",
+        "@surrealdb/node-native": "^3.3.0-beta.3 || ^4.0.0"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.mjs"
+        }
+    },
+    "description": "Embeddable Node.js, Bun, and Deno engine for SurrealDB",
+    "files": [
+        "dist"
+    ],
+    "homepage": "https://github.com/surrealdb/surrealdb.js",
+    "keywords": [
+        "surrealdb",
+        "surrealdb.js",
+        "nodejs",
+        "bun",
+        "deno",
+        "embedded"
+    ],
+    "license": "Apache-2.0",
+    "engines": {
+        "node": ">=22.19.0"
+    },
+    "type": "module"
+}
