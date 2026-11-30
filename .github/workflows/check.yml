@@ -864,6 +864,70 @@ jobs:
       - name: Run the suites in the page
         run: bun run v3:runtime:chromium:suites ${{ matrix.set }}
 
+  # Check 14 of v3/GOAL.md (decision 11): packages/tests/surrealdb/mapper imports a .surql file
+  # through effect-surrealkit's content mapper, is type-checked with tsc --runExternalCode, the
+  # one program of this repository that runs a package's code while it is checked, and runs the
+  # statement with execute against the newest release the integration job tests.
+  # effect-surrealkit's JavaScript is not published, so it is built here from surrealkit's tag
+  # v1.0.0-rc.2, checked to be the commit recorded below, outside the checkout, and copied into
+  # the fixture's node_modules: it is no dependency of the workspace, and bun.lock is not touched.
+  # Experimental, and no other check depends on it: it gates once effect-surrealkit is published
+  # at a version whose statements are the SDK's protocol and the fixture installs it from there.
+  surql-mapper:
+    name: A .surql file through a content mapper
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    env:
+      SURREALKIT_TAG: v1.0.0-rc.2
+      SURREALKIT_COMMIT: 7f79b10092b64d6b04d2e354513d9af73f320dd5
+    steps:
+      - name: Install SurrealDB v3.3.4
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://install.surrealdb.com | sh -s -- --version v3.3.4
+          surreal version
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      # tsc starts the mapper with node; 22.21.1 is effect-surrealkit's floor for that.
+      - name: Install Node 22.21
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.21.1
+
+      - name: Code Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Install dependencies
+        run: bun ci
+
+      - name: Build SQON, the connection machine and the SDK
+        run: |
+          bun run build:sqon
+          bun run build:connection
+          bun run build:sdk
+
+      - name: Build effect-surrealkit from its tag
+        run: |
+          git clone --depth 1 --branch "$SURREALKIT_TAG" https://github.com/surrealdb/surrealkit "$RUNNER_TEMP/surrealkit"
+          test "$(git -C "$RUNNER_TEMP/surrealkit" rev-parse HEAD)" = "$SURREALKIT_COMMIT"
+          cd "$RUNNER_TEMP/surrealkit/packages/effect-surrealkit"
+          bun install --frozen-lockfile
+          bun run build
+          cd "$GITHUB_WORKSPACE"
+          bun packages/tests/surrealdb/mapper/install.ts "$RUNNER_TEMP/surrealkit/packages/effect-surrealkit"
+
+      - name: Type-check the fixture with the content mapper
+        working-directory: packages/tests/surrealdb/mapper
+        run: bun ../../../../node_modules/typescript-native/bin/tsc -p . --runExternalCode
+
+      - name: Run the fixture against the server
+        working-directory: packages/tests/surrealdb/mapper
+        run: bun test --preload ./node_modules/effect-surrealkit/dist/register.js ./surql.server.ts
+
   test-node:
     name: Test Node
     needs: build-node
