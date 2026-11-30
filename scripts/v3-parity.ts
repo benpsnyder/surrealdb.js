@@ -534,23 +534,61 @@ export const titlesIn = (form: string): Array<string> => {
 };
 
 /**
+ * The values `code` writes: the text of each string literal with no slot, each number, and each
+ * key of an object literal. A slot of a templated title can give only one of them: a table's or a
+ * loop's case is written so.
+ */
+const writtenValues = (code: string): ReadonlySet<string> => {
+    const values = new Set<string>();
+    for (const match of code.matchAll(/(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g)) {
+        const body = match[2] ?? "";
+        if (match[1] === "`" && body.includes("${")) continue;
+        values.add(body.replace(/\\(.)/g, "$1"));
+    }
+    for (const match of code.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?![\w.])/g)) values.add(match[0]);
+    // The key of an object literal, as `Object.keys` or `Object.entries` of it gives it.
+    for (const match of code.matchAll(/(?:^|[{,])\s*([A-Za-z_$][\w$]*)\s*:(?!:)/gm))
+        values.add(match[1] ?? "");
+    values.delete("");
+    return values;
+};
+
+/**
  * Whether `title` is what a templated title of `text` gives: a test named by a template literal,
- * `${name} sends ...`, or by `test.each`'s `%s`, matches with any text in place of each slot.
+ * `${name} sends ...`, or by `test.each`'s `%s`. A slot matches only a value the file writes
+ * (`writtenValues`), and a slot of `test.each` with a table written in place only a value of that
+ * table, so a citation cannot match a case no table or loop has. `%%` is a percent sign. The
+ * template as written, its slots unfilled, names the test itself.
  */
 export const templatedTitleOf = (text: string, title: string): boolean => {
     const literal = (part: string) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const everywhere = writtenValues(text);
     const templates = [
-        ...[...text.matchAll(/\b(?:test|it|describe)(?:\.\w+)*\(\s*`([^`]*)`/g)].map(
-            (m) => m[1] ?? "",
-        ),
-        ...[...text.matchAll(/\b(?:test|it|describe)\.each\([\s\S]*?\)\(\s*"([^"]*)"/g)].map(
-            (m) => m[1] ?? "",
+        ...[...text.matchAll(/\b(?:test|it|describe)(?:\.\w+)*\(\s*`([^`]*)`/g)].map((m) => ({
+            template: m[1] ?? "",
+            values: everywhere,
+        })),
+        ...[...text.matchAll(/\b(?:test|it|describe)\.each\(([\s\S]*?)\)\(\s*"([^"]*)"/g)].map(
+            (m) => ({
+                template: (m[2] ?? "").replaceAll("%%", "\u0000"),
+                // A table written in place gives its own values; one held by a name or made by a
+                // call, `Object.keys(table)`, is looked for in the whole file.
+                values: /^\s*\[/.test(m[1] ?? "") ? writtenValues(m[1] ?? "") : everywhere,
+            }),
         ),
     ];
-    return templates.some((template) => {
-        const parts = template.split(/\$\{[^}]*\}|%[sdifjop#%]/);
-        if (parts.length < 2) return false;
-        return new RegExp(`^${parts.map(literal).join(".+")}$`, "s").test(title);
+    return templates.some(({ template, values }) => {
+        // The template as written names the test itself, every case of it.
+        if (title === template.replaceAll("\u0000", "%%")) return /\$\{|%[sdifjop#]/.test(title);
+        const parts = template
+            .split(/\$\{[^}]*\}|%[sdifjop#]/)
+            .map((part) => part.replaceAll("\u0000", "%"));
+        if (parts.length < 2 || values.size === 0) return false;
+        const slot = `(?:${[...values]
+            .sort((a, b) => b.length - a.length)
+            .map(literal)
+            .join("|")})`;
+        return new RegExp(`^${parts.map(literal).join(slot)}$`, "s").test(title);
     });
 };
 

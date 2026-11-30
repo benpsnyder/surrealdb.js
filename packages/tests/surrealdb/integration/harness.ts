@@ -13,7 +13,7 @@
  * a pass. The WebSocket and HTTP targets share one server, started once a test needs it. The
  * embedded engines run in memory, with no sign-in: an engine has no users.
  */
-import { afterAll, describe, test } from "bun:test";
+import { afterAll, beforeAll, describe, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,7 +44,8 @@ import {
 } from "surrealdb";
 import { committedLayers } from "../conformance/layers.ts";
 import { type Expected, judge } from "./judge.ts";
-import { gatedBy, type ServerNeed } from "./server-version.ts";
+import { serverStartLimit, startHookLimit } from "./limits.ts";
+import { gatedBy, type ServerNeed, serverFlags } from "./server-version.ts";
 import { notRunnable } from "./skip.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -339,6 +340,8 @@ export const server = async (): Promise<Server> => {
             "root",
             "--bind",
             `127.0.0.1:${port}`,
+            // An experimental capability a test uses, where the version needs it enabled.
+            ...serverFlags,
             "memory",
         ],
         { cwd: folder, stdout: "ignore", stderr: "ignore" },
@@ -347,8 +350,7 @@ export const server = async (): Promise<Server> => {
     const http: HttpUrl = `http://127.0.0.1:${port}/rpc`;
     // Held at once, so that an interruption while it starts stops it too.
     running = { process: child, folder, server: { ws, http, version: "", pid: child.pid } };
-    // 30 s: on a loaded machine the server can take more than 10 s to answer.
-    const deadline = Date.now() + 30_000;
+    const deadline = Date.now() + serverStartLimit;
     while (Date.now() < deadline) {
         const answer = await fetch(`http://127.0.0.1:${port}/version`).catch(() => undefined);
         if (answer?.ok) {
@@ -397,14 +399,20 @@ export const run = <Names extends Capability.Name>(definition: Suite<Names>): vo
         if (!definition.targets.includes(target)) continue;
         const available = availability[target];
         describe(`${definition.name} over ${target}`, () => {
+            const remote = target === "ws" || target === "http";
+            // The server starts in a hook given its whole limit, not in a test's first five seconds.
+            if (remote && definition.tests.some((each) => gatedBy(each.server) === undefined)) {
+                beforeAll(async () => {
+                    await server();
+                }, startHookLimit);
+            }
             for (const each of definition.tests) {
                 if (available._tag === "NotBuilt") {
                     notRunnable(each.name, available.reason);
                     continue;
                 }
                 // A mark names the failure it expects; see `IntegrationTest` and `judge.ts`.
-                const gated =
-                    target === "ws" || target === "http" ? gatedBy(each.server) : undefined;
+                const gated = remote ? gatedBy(each.server) : undefined;
                 if (gated !== undefined) {
                     notRunnable(each.name, gated);
                     continue;
@@ -418,7 +426,6 @@ export const run = <Names extends Capability.Name>(definition: Suite<Names>): vo
                         : `${each.name} (known to fail: ${expected.reason})`;
                 test(title, async () => {
                     const database = freshDatabase();
-                    const remote = target === "ws" || target === "http";
                     // An embedded engine needs no server, so none is started for it.
                     const running = remote ? await server() : undefined;
                     const layer: Layer.Layer<Surreal, StartupFailure | SurrealConnectError> =
