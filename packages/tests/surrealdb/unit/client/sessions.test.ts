@@ -326,18 +326,22 @@ describe("reset and revoke", () => {
         const { calls, held, using } = client(answered("signin", "t"));
         await using((db) =>
             Effect.gen(function* () {
-                yield* db.use({ namespace: Namespace("app") });
+                yield* db.use({ namespace: Namespace("app"), database: Database("main") });
                 yield* db.set("who", "ada");
                 yield* db.signin(root);
                 yield* db.reset;
             }),
         );
         expect(calls.at(-1)?.method).toBe("reset");
-        expect(await held()).toMatchObject({
+        const after = await held();
+        expect(after).toMatchObject({
             namespace: undefined,
-            variables: {},
+            database: undefined,
             access: undefined,
+            refresh: undefined,
         });
+        // `toMatchObject` takes `{}` to match any object: the variables are compared whole.
+        expect(after?.variables).toEqual({});
     });
 
     test("revoke sends the session's tokens and forgets its refresh token", async () => {
