@@ -13,6 +13,7 @@ import {
     RecordId,
     RecordIdRange,
     TextCodec,
+    toSurqlString,
 } from "@surrealdb/sqon";
 
 describe("escape functions", () => {
@@ -97,8 +98,8 @@ describe("escape functions", () => {
 
 // A record id key follows the server's `EscapeRidKey` rule, not the table name rule of
 // `escapeIdent`: it may start with a digit or be a keyword, but not be only digits and underscores.
-// Beyond the server's rule, a `d`, `s`, `u` or `r` after digits stays delimited, as 2.x servers
-// misread it inside `r"…"` (`integration/ported/escape.test.ts`).
+// Beyond the server's rule, a `d`, `s`, `u` or `r`, alone or after digits, stays delimited, as 2.x
+// servers misread it inside `r"…"` (`integration/ported/escape.test.ts`).
 describe("record id key escaping", () => {
     test("leaves keys that start with a digit bare", () => {
         expect(escapeIdPart("8pkgf59qqokxbqjtured")).toBe("8pkgf59qqokxbqjtured");
@@ -141,6 +142,16 @@ describe("record id key escaping", () => {
             expect(escapeIdPart(key)).toBe(`⟨${key}⟩`);
         }
         for (const key of ["1D", "1S", "1ds", "1dd", "1ms", "1us", "1ns", "1e1d", "_d", "a1d"]) {
+            expect(escapeIdPart(key)).toBe(key);
+        }
+    });
+
+    test("D49: a d, s, u or r alone is delimited, which 2.x servers misread inside r-strings", () => {
+        for (const key of ["d", "s", "u", "r"]) {
+            expect(escapeIdPart(key)).toBe(`⟨${key}⟩`);
+            expect(toSurqlString(new RecordId("t", key))).toBe(`r"t:⟨${key}⟩"`);
+        }
+        for (const key of ["D", "S", "U", "R", "b", "f", "e", "x"]) {
             expect(escapeIdPart(key)).toBe(key);
         }
     });

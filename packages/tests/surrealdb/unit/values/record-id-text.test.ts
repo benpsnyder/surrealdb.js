@@ -111,8 +111,10 @@ const serverKeys: readonly ServerKey[] = [
         sdk: "person:8pkgf59qqokxbqjtured",
         server: "person:8pkgf59qqokxbqjtured",
     },
-    // But for a `d`, `s`, `u` or `r` after digits, which 2.x servers misread inside `r"…"`
+    // But for a `d`, `s`, `u` or `r`, alone or after digits, which 2.x servers misread inside
+    // `r"…"`
     { key: "1d", sdk: "person:⟨1d⟩", server: "person:1d" },
+    { key: "d", sdk: "person:⟨d⟩", server: "person:d" },
     { key: -1, sdk: "person:-1", server: "person:-1" },
     { key: -0, sdk: "person:0", server: "person:0" },
     { key: MAX_I64, sdk: "person:9223372036854775807", server: "person:9223372036854775807" },
@@ -145,9 +147,9 @@ const serverBare = (key: string) =>
 
 /**
  * Whether 2.x servers misread the key's bare text inside `r"…"`, as `toSurqlString` writes a
- * record id: a `d`, `s`, `u` or `r` after digits (`integration/ported/escape.test.ts`)
+ * record id: a `d`, `s`, `u` or `r`, alone or after digits (`integration/ported/escape.test.ts`)
  */
-const misreadInRString = (key: string) => /^[0-9][0-9_]*[dsur]$/.test(key);
+const misreadInRString = (key: string) => /^(?:[0-9][0-9_]*)?[dsur]$/.test(key);
 
 /** The string a delimited key holds, or undefined when the text is not one delimited key */
 function undelimit(text: string): string | undefined {
@@ -233,7 +235,7 @@ describe("D30: a record id key is written by the server's rule", () => {
                         "⟩",
                         "\\",
                     ),
-                    fc.stringMatching(/^[0-9][0-9_]{0,3}[dsurDSUR]$/),
+                    fc.stringMatching(/^(?:[0-9][0-9_]{0,3})?[dsurDSUR]$/),
                 ),
                 (key) => {
                     const text = escapeIdPart(key);

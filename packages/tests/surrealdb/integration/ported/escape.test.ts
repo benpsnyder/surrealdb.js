@@ -6,8 +6,8 @@
  * written by the server's record key rule: each key and range bound reads back as the same record
  * and shows as the server shows it. Run on every server version CI lists, these are the proof of
  * decision 26 as amended for alpha.5: a key that begins with a digit, or is a keyword, is bare on
- * every supported version, but for a `d`, `s`, `u` or `r` after digits, which SurrealDB before
- * 3.0.0 misreads inside `r"…"`, as `toSurqlString` writes a record id.
+ * every supported version, but for a `d`, `s`, `u` or `r`, alone or after digits, which SurrealDB
+ * before 3.0.0 misreads inside `r"…"`, as `toSurqlString` writes a record id (D49).
  */
 import { expect } from "bun:test";
 import * as Effect from "effect/Effect";
@@ -102,11 +102,25 @@ const KEYS = [
 ];
 
 /**
- * Keys the SDK delimits beyond the server's rule: a `d`, `s`, `u` or `r` after digits, which
- * SurrealDB before 3.0.0 takes inside `r"…"` for the prefix of a datetime, a string, a UUID or a
- * record id. The server shows them bare.
+ * Keys the SDK delimits beyond the server's rule: a `d`, `s`, `u` or `r`, alone or after digits,
+ * which SurrealDB before 3.0.0 takes inside `r"…"` for the prefix of a datetime, a string, a UUID
+ * or a record id. The server shows them bare. 2.2.2 left the letter alone bare (D49).
  */
-const PREFIX_AFTER_DIGITS = ["8d", "1d", "12d", "1s", "123s", "1u", "0u", "1r", "1_d"];
+const MISREAD_IN_R_STRING = [
+    "d",
+    "s",
+    "u",
+    "r",
+    "8d",
+    "1d",
+    "12d",
+    "1s",
+    "123s",
+    "1u",
+    "0u",
+    "1r",
+    "1_d",
+];
 
 /**
  * The SDK delimits with `⟨⟩`, and the server with backticks from 2.6 (with `⟨⟩` before), so
@@ -116,7 +130,7 @@ const normalise = (display: string): string => display.replace(/⟨([^⟩`\\]*)�
 
 /** What the server shows for a key: the SDK's text, but where the SDK delimits beyond its rule. */
 const shownFor = (key: string, rendered: string): ReadonlyArray<string> =>
-    PREFIX_AFTER_DIGITS.includes(key)
+    MISREAD_IN_R_STRING.includes(key)
         ? [`t:${key}`]
         : // Before 2.6 the server shows the key `NaN` or `Infinity` bare, though it cannot read
           // that back.
@@ -132,7 +146,7 @@ run(
                 name: "render as the server displays them and parse back",
                 run: Effect.gen(function* () {
                     const db = yield* Surreal;
-                    for (const key of [...KEYS, ...PREFIX_AFTER_DIGITS]) {
+                    for (const key of [...KEYS, ...MISREAD_IN_R_STRING]) {
                         const id = new RecordId("t", key);
                         const [parsed, shown] = yield* db.query(
                             `RETURN ${id.toString()}; RETURN <string> $id;`,
@@ -196,7 +210,7 @@ run(
                 name: "a record id's SurrealQL, as toSurqlString writes it, reads back as the same record",
                 run: Effect.gen(function* () {
                     const db = yield* Surreal;
-                    for (const key of [...KEYS, ...PREFIX_AFTER_DIGITS]) {
+                    for (const key of [...KEYS, ...MISREAD_IN_R_STRING]) {
                         const id = new RecordId("t", key);
                         const [parsed] = yield* db.query(`RETURN ${toSurqlString(id)}`);
                         expect([key, id.equals(parsed)]).toEqual([key, true]);
@@ -235,10 +249,10 @@ run(
         targets: ["ws", "http"],
         tests: [
             {
-                name: "a d, s, u or r after digits reads back bare, but inside r-strings only from 3.0.0",
+                name: "a d, s, u or r, alone or after digits, reads back bare, but inside r-strings only from 3.0.0",
                 run: Effect.gen(function* () {
                     const db = yield* Surreal;
-                    for (const key of PREFIX_AFTER_DIGITS) {
+                    for (const key of MISREAD_IN_R_STRING) {
                         const id = new RecordId("t", key);
                         const [bare] = yield* db.query(`RETURN t:${key}`);
                         expect([key, id.equals(bare)]).toEqual([key, true]);

@@ -138,14 +138,14 @@ export function escapeNumber(num: number | bigint): string {
 }
 
 /**
- * A key that 2.x servers misread inside `r"…"`: digits, then digits and underscores, then one
- * lower-case `d`, `s`, `u` or `r`. SurrealDB 2.2.7, 2.3.7 and 2.7.0 lex the text of `r"t:1d"`
- * with the rest of the query, and take the letter and the closing quote for the prefix of a
- * datetime, a string, a UUID or a record id: `r"t:1d"` is refused, and `r"t:1s"` reads as `t:1`.
- * `toSurqlString` writes a record id as `r"…"`, so such a key stays delimited. Bare, outside a
- * string, every supported version reads it as the string key.
+ * A key that 2.x servers misread inside `r"…"`: one lower-case `d`, `s`, `u` or `r`, alone or
+ * after a run of digits and underscores that begins with a digit. SurrealDB 2.2.7, 2.3.7 and
+ * 2.7.0 lex the text of `r"t:1d"` with the rest of the query, and take the letter and the closing
+ * quote for the prefix of a datetime, a string, a UUID or a record id: `r"t:d"` and `r"t:1d"` are
+ * refused, and `r"t:1s"` reads as `t:1`. `toSurqlString` writes a record id as `r"…"`, so such a
+ * key stays delimited. Bare, outside a string, every supported version reads it as the string key.
  */
-const PREFIX_AFTER_DIGITS = /^[0-9][0-9_]*[dsur]$/;
+const MISREAD_IN_R_STRING = /^(?:[0-9][0-9_]*)?[dsur]$/;
 
 /**
  * Escape a string record id key, the part after the `:`.
@@ -158,7 +158,7 @@ const PREFIX_AFTER_DIGITS = /^[0-9][0-9_]*[dsur]$/;
  * A key is delimited only when it is empty, has a character outside `[A-Za-z0-9_]`, has only
  * digits and underscores (`123` reads as a number), or is exactly `NaN` or `Infinity` (these read
  * as float constants); and, beyond the server's rule, when it is one of the keys of
- * {@link PREFIX_AFTER_DIGITS}, which 2.x servers misread inside `r"…"`.
+ * {@link MISREAD_IN_R_STRING}, which 2.x servers misread inside `r"…"`.
  *
  * @param str - The key to escape
  * @returns Optionally escaped key
@@ -179,7 +179,7 @@ function escapeRidKey(str: string): string {
         }
     }
 
-    return hasLetter && !PREFIX_AFTER_DIGITS.test(str) ? str : delimitIdent(str);
+    return hasLetter && !MISREAD_IN_R_STRING.test(str) ? str : delimitIdent(str);
 }
 
 /**
