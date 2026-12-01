@@ -414,7 +414,7 @@ The value classes and the codecs come from `@surrealdb/sqon`, and the core re-ex
 | `expr` | `expr(expression)`, an `Effect` of a `BoundQuery` that fails with `SurrealExpressionError` | `await db.runEffect(expr(expression))` | done |
 | `raw` | `raw(text)` | The same | done |
 | `eq`, `eeq`, `ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `containsAny`, `containsAll`, `containsNone`, `inside`, `outside`, `intersects`, `matches`, `knn`, `between`, `and`, `or`, `not` | The same names | The same | done |
-| `escapeIdent`, `escapeNumber`, `escapeIdPart`, `escapeRangeBound` | Re-exported from `@surrealdb/sqon`. `escapeNumber`, `escapeIdPart` and `escapeRangeBound` follow the server's key rules | The same | done |
+| `escapeIdent`, `escapeNumber`, `escapeIdPart`, `escapeRangeBound` | Re-exported from `@surrealdb/sqon`. `escapeNumber`, `escapeIdPart` and `escapeRangeBound` follow the server's key rules: a string key that begins with a digit or is a keyword is bare, as the server prints it (`t:8pkgf59qqokxbqjtured`, `t:select`), where 2.x delimited it, but for a `d`, `s`, `u` or `r` after digits (`t:⟨1d⟩`), which 2.x servers misread inside `r"…"` | The same | done |
 | `equals`, `jsonify`, `toSurqlString`, `toSurrealqlString` | Re-exported from `@surrealdb/sqon` | The same | done |
 | `s`, `d`, `r`, `u` | The same tags. `d`, `r` and `u` now write each value in its own slot, where 2.2.2 wrote them all into the first; `s` takes text, numbers, bigints and booleans, so a `null` or `undefined`, which 2.2.2 dropped, does not compile | The same | done |
 | `isVersionSupported` | Kept as 2.2.2 has it (decision 8) | The same | done |
