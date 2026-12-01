@@ -60,7 +60,25 @@ await using db = await SurrealClient.connect("ws://127.0.0.1:8000/rpc", {
 });
 ```
 
-An address is typed by its scheme (decision 34). A `string` from configuration goes through `isWebSocketUrl` or `isHttpUrl` first. An option the URL form does not have, such as the heartbeat, is set on the transport's layer, and the facade's layer form takes that layer:
+An address is typed by its scheme (decision 34). A `string` from configuration goes through `isWebSocketUrl` or `isHttpUrl` first, or the layer reads it itself: `Surreal.layerConfig` reads the address, the namespace, the database and a system user from Effect `Config`, the password with `Config.Redacted`, and builds `layerWebSocket` or `layerHttp` by the address's scheme. An address read as text gives the capabilities both transports have; one read as a WebSocket address, with `Config.schema` of a `wss://` template, gives the WebSocket's:
+
+```ts
+// Effect, from the environment or the context's ConfigProvider
+const configured = Surreal.layerConfig({
+    url: Config.String("SURREAL_URL"),
+    namespace: Config.String("SURREAL_NAMESPACE").pipe(Config.map(Namespace)),
+    database: Config.String("SURREAL_DATABASE").pipe(Config.map(Database)),
+    user: Config.all({
+        username: Config.String("SURREAL_USER"),
+        password: Config.Redacted("SURREAL_PASS"),
+    }),
+});
+
+// Promise: the layer form of connect takes it
+await using db = await SurrealClient.connect(configured);
+```
+
+An option the URL form does not have, such as the heartbeat, is set on the transport's layer, and the facade's layer form takes that layer:
 
 ```ts
 SurrealClient.connect(
