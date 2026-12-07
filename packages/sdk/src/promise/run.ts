@@ -71,7 +71,10 @@ export interface Fallible<out E> {
 /** The typed failures a Promise or an iterable of the facade can reject with. */
 export type Failures<P> = P extends Fallible<infer E> ? E : never;
 
-/** A rejection of the caller's own Promise, carried through the client's error channel. */
+/**
+ * A rejection of the caller's own Promise that is not an object, carried through the client's
+ * error channel. An object the caller rejected with is the failure as it is, the same value.
+ */
 export class Thrown {
     constructor(readonly thrown: unknown) {}
 }

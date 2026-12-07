@@ -18,7 +18,6 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import {
-    type AnySurrealError,
     Auth,
     type Capability,
     type Connection,
@@ -27,7 +26,6 @@ import {
     type HttpUrl,
     type ImportInput,
     type ImportOptions,
-    isSurrealError,
     type LiveHandle,
     type MlExportOptions,
     type ModelExportOptions,
@@ -512,8 +510,11 @@ class SessionFacade extends QueryableFacade {
                         Promise.resolve(
                             body(queryable(new QueryableFacade(tx, runner.with(context))), signal),
                         ),
-                    catch: (thrown): AnySurrealError | Thrown =>
-                        isSurrealError(thrown) ? thrown : new Thrown(thrown),
+                    // An object the body rejected with is the body's failure as it is, the same
+                    // value: the core knows a failure of a call on `tx` by its identity, and
+                    // repeats a conflict behind one (decision 37). Any other value is carried.
+                    catch: (thrown): object | Thrown =>
+                        typeof thrown === "object" && thrown !== null ? thrown : new Thrown(thrown),
                 }),
             );
         return runner.run(
