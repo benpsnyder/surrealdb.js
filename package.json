@@ -1,0 +1,55 @@
+{
+    "name": "surrealdb",
+    "version": "3.0.0-alpha.6",
+    "type": "module",
+    "license": "Apache-2.0",
+    "description": "The official SurrealDB SDK for JavaScript.",
+    "homepage": "https://github.com/surrealdb/surrealdb.js",
+    "keywords": [
+        "surrealdb",
+        "surrealdb.js",
+        "query builder",
+        "orm"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/surrealdb/surrealdb.js.git"
+    },
+    "engines": {
+        "node": ">=22.19.0"
+    },
+    "peerDependencies": {
+        "effect": "^4.1.7",
+        "typescript": "^5.9.0 || ^6.0.0 || ^7.0.0 || 7.1.0-beta"
+    },
+    "dependencies": {
+        "@surrealdb/cbor": "2.0.0-alpha.4",
+        "uuidv7": "^1.0.1"
+    },
+    "types": "./dist/index.d.ts",
+    "main": "./dist/index.mjs",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.mjs"
+        },
+        "./schema": {
+            "types": "./dist/schema.d.ts",
+            "default": "./dist/schema.mjs"
+        },
+        "./promise": {
+            "types": "./dist/promise.d.ts",
+            "default": "./dist/promise.mjs"
+        },
+        "./testing": {
+            "types": "./dist/testing.d.ts",
+            "default": "./dist/testing.mjs"
+        }
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE",
+        "SECURITY.md"
+    ]
+}
