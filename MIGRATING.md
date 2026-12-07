@@ -382,7 +382,7 @@ try {
 }
 ```
 
-Each error says whether the request reached the server: `deliveryOf(error)` is `never-sent`, `outcome-unknown` or `answered`.
+Each error says whether the request reached the server: `deliveryOf(error)` is `never-sent`, `outcome-unknown` or `answered`. `isSurrealError(value)`, exported by both entries, narrows a value caught or kept as `unknown` to the client's errors, so `deliveryOf` can be asked of it.
 
 | 2.x | 3.0, in both APIs | Status |
 | --- | --- | --- |

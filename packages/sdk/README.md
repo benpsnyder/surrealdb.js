@@ -146,6 +146,14 @@ db.select(new RecordId("person", "nobody")).pipe(
 
 `deliveryOf(error)` says whether the request reached the server: `never-sent`, `outcome-unknown` or `answered`.
 
+Code that holds a failure as `unknown`, such as a library that wraps the client's failure in an error of its own, narrows it with `isSurrealError` and keeps its delivery:
+
+```ts
+const delivery = isSurrealError(error.cause) ? deliveryOf(error.cause) : undefined;
+```
+
+`isSurrealError` is true for an instance of a class this package exports, and false for any other value: a value that is not the client's has no delivery.
+
 ## Embedded engines
 
 `@surrealdb/node` and `@surrealdb/wasm` provide a transport layer for `Surreal.layer`:

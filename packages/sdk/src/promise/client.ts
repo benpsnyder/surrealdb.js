@@ -18,6 +18,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import {
+    type AnySurrealError,
     Auth,
     type Capability,
     type Connection,
@@ -26,6 +27,7 @@ import {
     type HttpUrl,
     type ImportInput,
     type ImportOptions,
+    isSurrealError,
     type LiveHandle,
     type MlExportOptions,
     type ModelExportOptions,
@@ -44,9 +46,7 @@ import {
 } from "surrealdb";
 import { ended, iterate, Loop, type SurrealIterable } from "./iterate.ts";
 import {
-    type AnySurrealError,
     type CallOptions,
-    isSurrealError,
     provided,
     providedStream,
     Runner,
