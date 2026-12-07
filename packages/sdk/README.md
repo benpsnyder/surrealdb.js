@@ -85,6 +85,42 @@ const layer = Surreal.layerConfig({
 
 The values come from the context's `ConfigProvider`, the environment by default. A `Config` that cannot be read fails the layer with its `ConfigError`, and an address of neither scheme with `SurrealConnectError`. The address's type decides the layer's capabilities: an address read as text may be either transport's, so the layer has the two both have, `Capability.Endpoints` and `Capability.Transfer`. For live queries, sessions, interactive transactions and streamed rows, read it as a WebSocket address, for example with `Config.schema(Schema.TemplateLiteral(["wss://", Schema.String]), "SURREAL_URL")`. The second argument takes the configuration both transports take, such as `requestTimeout`, and each transport's own under `webSocket` (`reconnect`, `transport`) and `http` (`transport`).
 
+## Sessions
+
+One connection carries any number of sessions, each with its own namespace, database, variables and authentication. A program that serves several databases or several principals opens one connection, and one session for each from `newSession`. `Surreal.withSession(session)` provides a session as the `Surreal` service, so code written against `Surreal` runs on the session it is given:
+
+```ts
+/** Code written against `Surreal`: it does not know which session it runs on. */
+const readings = Effect.flatMap(Effect.service(Surreal), (db) => db.select(new Table("reading")));
+
+const tenants = [
+    {
+        namespace: Namespace("north"),
+        database: Database("readings"),
+        auth: Auth.provider(Effect.succeed({ username: "reader", password: Redacted.make("…") })),
+    },
+    {
+        namespace: Namespace("south"),
+        database: Database("readings"),
+        auth: Auth.provider(Effect.succeed({ username: "writer", password: Redacted.make("…") })),
+    },
+];
+
+const program = Effect.scoped(
+    Effect.gen(function* () {
+        const db = yield* Surreal;
+        const rows = [];
+        for (const tenant of tenants) {
+            const session = yield* db.newSession(tenant);
+            rows.push(yield* readings.pipe(Surreal.withSession(session)));
+        }
+        return rows;
+    }),
+);
+```
+
+Inside `Surreal.withSession`, each call of a session goes to that session, and what only the connection has, `newSession`, `status`, `version`, `health`, `supports`, `startup` and the transfers, is the connection's. The connection is still needed, so the program still requires `Surreal`. Leaving the scope `newSession` ran in detaches the session; a server that keeps one session for each namespace, database and principal keeps each in a scope that lives as long as it is used. `newSession` needs `Capability.Sessions`, which the WebSocket layer and the embedded engines provide and HTTP does not. In the Promise facade, `session.runEffect(program)` runs a program on a session the same way.
+
 ## Queries and records
 
 ```ts

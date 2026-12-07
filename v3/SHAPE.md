@@ -34,7 +34,7 @@ packages/connection/src/
 
 packages/sdk/src/
   index.ts            the `surrealdb` entry
-  Surreal.ts          the service, its layers and configuration
+  Surreal.ts          the service, its layers and configuration, and `Surreal.withSession`, a session as the service
   Session.ts          sessions, sign-in, restore
   Query.ts            query, queryRows and the record operations
   StatementResult.ts  the statements of a streamed query, each once it is final (`queryStatements`)
