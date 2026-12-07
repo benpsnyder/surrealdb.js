@@ -63,11 +63,13 @@ const layer = Surreal.layerWebSocket("ws://127.0.0.1:8000/rpc", {
 });
 ```
 
+A provider given to `Auth.provider` is asked for the session's first sign-in, again after a reconnect when the session's token is no longer valid, and again `expiryMargin` before its access token expires, 60 seconds by default, so it must be safe to repeat.
+
 `Surreal.layerHttp(url, config)` builds the client over HTTP, and `Surreal.layer(config)` builds it over any transport layer in the context. An address is typed by its scheme: a `string` from configuration goes through `isWebSocketUrl` or `isHttpUrl` first. Give the address with its `/rpc` path. What a transport cannot do, such as live queries over HTTP, is a capability in the requirements of the operation, so a program that needs it does not compile over a transport without it.
 
 ### From Effect `Config`
 
-`Surreal.layerConfig` reads the address, the namespace, the database and a system user from Effect `Config`, and builds `layerWebSocket` or `layerHttp` by the address's scheme. Each field is a `Config` of its own, or the whole is one. The password is read with `Config.Redacted`, so it never prints, and the user signs in through a credentials provider, so a session is signed in again after a reconnect.
+`Surreal.layerConfig` reads the address, the namespace, the database and a system user from Effect `Config`, and builds `layerWebSocket` or `layerHttp` by the address's scheme. Each field is a `Config` of its own, or the whole is one. The password is read with `Config.Redacted`, so it never prints, and the user signs in through a credentials provider, so a session is signed in again after a reconnect and before its token expires.
 
 ```ts
 import * as Config from "effect/Config";

@@ -117,7 +117,7 @@ SurrealClient.connect(
 | 2.x | Effect API | Promise facade | Status |
 | --- | --- | --- | --- |
 | `ConnectOptions.namespace`, `ConnectOptions.database` | `namespace: Namespace(...)`, `database: Database(...)` in the layer's config | The same, in `connect`'s options | done |
-| `ConnectOptions.authentication` | `auth: Auth.provider(effect)` or `auth: Auth.token(token)`. A provider is asked when the session is made and again when its token is refused or no longer valid, so it must be safe to repeat | `auth`, which also takes a function that returns credentials or a Promise of them | done |
+| `ConnectOptions.authentication` | `auth: Auth.provider(effect)` or `auth: Auth.token(token)`. A provider is asked when the session is made, again after a reconnect when its token is no longer valid, and again `expiryMargin` before its access token expires, 60 seconds by default, which renews it; over HTTP also when the server refuses the token with 401. So it must be safe to repeat | `auth`, which also takes a function that returns credentials or a Promise of them | done |
 | `ConnectOptions.reconnect`, `ReconnectOptions.enabled` | `reconnect`, a `Schedule`. `Schedule.recurs(0)` does not reconnect. HTTP has no reconnect, and the option does not compile there | The same, in `connect`'s options | done |
 | `ConnectOptions.reconnect` under `Surreal.layer` | `Surreal.layer(config)` takes no `reconnect`: the transport's layer reconnects, so give the schedule to `WebSocketTransport.layer(url, { reconnect })`, or use `Surreal.layerWebSocket` | `connect` of a layer built so | done |
 | `ReconnectOptions.attempts` | `Schedule.recurs(n)` | The same | done |
@@ -587,7 +587,7 @@ The exports of 2.x that are not called: classes, types and constants. Each has t
 | `ProvidedAuth` | `ProvidedAuth`, what `Auth.provider`'s effect gives: `Credentials`, an `AccessToken`, or `undefined` for 2.2.2's `null` | done |
 | `AuthCallable` | `Auth.provider(effect)`, an `Effect` of a `ProvidedAuth`; it is given no session. In the facade, `auth: () => credentials` | done |
 | `AuthCache` | Removed: a call carries no credentials of its own (`Call`; decision 30, as ruled at the second milestone review). 2.2.2 offered `.as()` only over HTTP; 3.0's HTTP layer has no sessions (decision 30), so there another identity is a client of its own, `Surreal.layerHttp` with that identity's `auth`. Over WebSocket it is `newSession` or `fork`, then `signin` | removed |
-| `AuthResolverOnConnect` | `Auth.provider(effect)`: asked when the session is made, and after a reconnect only when its token is no longer valid | done |
+| `AuthResolverOnConnect` | `Auth.provider(effect)`: asked when the session is made, after a reconnect only when its token is no longer valid, and `expiryMargin` before its access token expires | done |
 | `AuthResolverOnRequest` | Removed: a call carries no credentials of its own (`Call`; decision 30, as ruled at the second milestone review). 2.2.2 offered `.as()` only over HTTP; 3.0's HTTP layer has no sessions (decision 30), so there another identity is a client of its own, `Surreal.layerHttp` with that identity's `auth`. Over WebSocket it is `newSession` or `fork`, then `signin` | removed |
 | `AuthResolver` | `Auth`: `Auth.provider(effect)` or `Auth.token(token)` | done |
 | `AuthProvider` | `Auth` | done |
