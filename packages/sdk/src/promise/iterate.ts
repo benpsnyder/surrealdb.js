@@ -100,7 +100,7 @@ export class Loop<A, E> implements AsyncIterator<A> {
         return this.#serial(() => ending.then(() => finished));
     }
 
-    #serial<T>(task: () => Promise<T>): Promise<T> {
+    #serial<T>(task: () => T | Promise<T>): Promise<T> {
         const result = this.#last.then(task, task);
         this.#last = result.then(
             () => undefined,
@@ -109,8 +109,9 @@ export class Loop<A, E> implements AsyncIterator<A> {
         return result;
     }
 
-    #next(): Promise<IteratorResult<A, undefined>> {
-        if (this.#done) return Promise.resolve(finished);
+    // The serial queue already returns a Promise. A buffered row can settle it directly.
+    #next(): IteratorResult<A, undefined> | Promise<IteratorResult<A, undefined>> {
+        if (this.#done) return finished;
         const open = this.#open;
         if (open === undefined) {
             // The stream is opened under the call's own `requestTimeout`, which its requests
@@ -147,7 +148,7 @@ export class Loop<A, E> implements AsyncIterator<A> {
         if (this.#index < this.#buffer.length) {
             const value = this.#buffer[this.#index] as A; // type assertion: the index was checked against the length on the line above
             this.#index += 1;
-            return Promise.resolve({ done: false, value });
+            return { done: false, value };
         }
         return this.runner.run(open.pull, this.#callOptions(remaining)).then(
             (chunk) => {
