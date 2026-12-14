@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Pull from "effect/Pull";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import { SurrealConnectionUnavailableError } from "surrealdb";
 import type { CallOptions, Fallible, Runner } from "./run.ts";
 
 /**
@@ -105,12 +106,21 @@ export class Loop<A, E> implements AsyncIterator<A> {
 
     #next(): Promise<IteratorResult<A, undefined>> {
         if (this.#done) return Promise.resolve(finished);
+        const open = this.#open;
+        // A paused consumer may resume after the owner has disposed the runtime. Check
+        // before serving a buffered row, reading the clock or issuing another pull.
+        if (open !== undefined) {
+            if (this.runner.shared.closing)
+                return this.#fail(new SurrealConnectionUnavailableError({ reason: "closed" }));
+            if (this.options?.signal?.aborted) return this.#fail(this.options.signal.reason);
+            if (open.scope.state._tag === "Closed")
+                return this.#fail(new DOMException("The call was interrupted.", "AbortError"));
+        }
         if (this.#index < this.#buffer.length) {
             const value = this.#buffer[this.#index] as A; // type assertion: the index was checked against the length on the line above
             this.#index += 1;
             return Promise.resolve({ done: false, value });
         }
-        const open = this.#open;
         if (open === undefined) {
             // The stream is opened under the call's own `requestTimeout`, which its requests
             // read as they are sent: the limit of an operation streamed, as of one awaited.
@@ -131,18 +141,21 @@ export class Loop<A, E> implements AsyncIterator<A> {
                 },
             );
         }
-        return this.#remaining(open).then((timeout) =>
-            this.runner.settle(open.pull, this.#callOptions(timeout)).then(
+        return this.#remaining(open)
+            .then((timeout) => this.runner.run(open.pull, this.#callOptions(timeout)))
+            .then(
                 (chunk) => {
                     if (chunk === undefined) return this.#end().then(() => finished);
                     this.#buffer = chunk;
                     this.#index = 0;
                     return this.#next();
                 },
-                (reason: unknown) =>
-                    this.#end().then(() => (this.#returned ? finished : Promise.reject(reason))),
-            ),
-        );
+                (reason: unknown) => this.#fail(reason),
+            );
+    }
+
+    #fail(reason: unknown): Promise<IteratorReturnResult<undefined>> {
+        return this.#end().then(() => (this.#returned ? finished : Promise.reject(reason)));
     }
 
     /**
@@ -190,7 +203,10 @@ export class Loop<A, E> implements AsyncIterator<A> {
         if (this.#ending === undefined) {
             const open = this.#open;
             this.#open = undefined;
-            const closed = open === undefined ? Promise.resolve() : this.runner.release(open.scope);
+            const closed =
+                open === undefined || open.scope.state._tag === "Closed"
+                    ? Promise.resolve()
+                    : this.runner.release(open.scope);
             this.#ending = closed.then(this.onEnd);
         }
         return this.#ending;

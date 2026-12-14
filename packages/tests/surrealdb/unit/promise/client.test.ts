@@ -433,6 +433,41 @@ describe("decision 14: the client's streams are loops that end with it", () => {
         expect(await iterator.next()).toEqual({ done: true, value: undefined });
     });
 
+    for (const [label, source, timeout] of [
+        ["buffered", Stream.make(1, 2), undefined],
+        ["waiting for the next chunk", Stream.concat(Stream.make(1), Stream.never), undefined],
+        ["timed", Stream.concat(Stream.make(1), Stream.never), 5000],
+    ] as const) {
+        test(`a paused loop refuses the first pull after close and then ends (${label})`, async () => {
+            const ended: string[] = [];
+            const db = await Facade.SurrealClient.connect(rows(ended, source));
+            const iter = db
+                .queryRows("SELECT 1", timeout === undefined ? {} : { timeout })
+                [Symbol.asyncIterator]();
+            expect(await iter.next()).toEqual({ done: false, value: 1 });
+            const closing = db.close();
+            expect(db.close()).toBe(closing);
+            await closing;
+            const [first, later] = await Promise.all([reason(iter.next()), iter.next()]);
+            expect(first).toBeInstanceOf(SurrealConnectionUnavailableError);
+            expect(first).toMatchObject({ reason: "closed" });
+            expect(later).toEqual({ done: true, value: undefined });
+            expect(await iter.return?.()).toEqual(later);
+            expect(ended).toEqual(["ended"]);
+        });
+    }
+
+    test("return on a paused loop wins over a post-close pull", async () => {
+        const ended: string[] = [];
+        const db = await Facade.SurrealClient.connect(rows(ended, Stream.make(1, 2)));
+        const iter = db.queryRows("SELECT 1")[Symbol.asyncIterator]();
+        await iter.next();
+        await db.close();
+        expect(await iter.return?.()).toEqual({ done: true, value: undefined });
+        expect(await iter.next()).toEqual({ done: true, value: undefined });
+        expect(ended).toEqual(["ended"]);
+    });
+
     test("a loop started after closing rejects at once", async () => {
         const db = await Facade.SurrealClient.connect(rows([], Stream.make(1)));
         await db.close();
