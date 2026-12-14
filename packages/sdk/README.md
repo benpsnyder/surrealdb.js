@@ -136,6 +136,8 @@ const one = yield* db.create(new RecordId("person", "ada"), {
 
 `query`, `select`, `create`, `insert`, `update`, `upsert`, `delete`, `relate` and `run` each take a `decoder`. A typed statement runs with `db.execute(statement, ...args)`.
 
+Native `run` is available on a client or session. To call a function inside an interactive transaction, send a bound query such as ``tx.query(surql`RETURN fn::write(${value})`)`` on the handle. The function then participates in the transaction. The server's native function operation cannot guarantee that on the tested releases.
+
 ### Integral floats
 
 Bind `new Float(2)` to send the SurrealDB float `2f`. A plain `2` still sends an integer. By default both read back as the JavaScript number `2`. To keep the distinction on HTTP or WebSocket, give the transport a preserving codec for each format it offers.
@@ -155,7 +157,7 @@ const query = Effect.flatMap(Surreal, (db) =>
 const program = Effect.provide(query, layer);
 ```
 
-With this option, integral floats including negative zero read back as `Float`. Read the number with `value.value` after checking `value instanceof Float`. Fractions, infinities and NaN stay primitive. `ShapedCodec` accepts the same option. The embedded engines use the default codec. Plain JSON loses the numeric kind and `JsonCodec` rejects a `Float` without a custom encoder.
+With this option, integral floats including negative zero read back as `Float`. The `surrealdb/schema` entry provides `FloatSchema` for that class and `FloatFromNumber` to construct one from a primitive. Non-integral floats remain primitive numbers, so a general numeric result may need both schemas. Read the number with `value.value` after checking `value instanceof Float`. Fractions, infinities and NaN stay primitive. `ShapedCodec` accepts the same option. The embedded engines use the default codec. Plain JSON loses the numeric kind and `JsonCodec` rejects a `Float` without a custom encoder.
 
 ## Transactions
 
