@@ -920,6 +920,8 @@ jobs:
     name: A .surql file through a content mapper
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      QUALIFY_MAPPER: ${{ github.ref == 'refs/heads/v3-effect' || (github.base_ref == 'v3-effect' && startsWith(github.head_ref, 'feat/v3-alpha.')) }}
     steps:
       - name: Install SurrealDB v3.3.5
         run: |
@@ -962,6 +964,28 @@ jobs:
       - name: Run the fixture against the server
         working-directory: packages/tests/surrealdb/mapper
         run: bun test --preload ./node_modules/effect-surrealkit/dist/register.js ./surql.server.ts
+
+      # Keep the direct fixture above on the supported floor. Release measurements use
+      # a fixed Node version and run without the compiler, its external flag or a server.
+      - name: Install Node for the release comparison
+        if: env.QUALIFY_MAPPER == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.13.1
+
+      - name: Compare the rc.2 and rc.7 content mappers
+        if: env.QUALIFY_MAPPER == 'true'
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}
+          RC2: 7f79b10092b64d6b04d2e354513d9af73f320dd5
+        run: |
+          baseline="$RUNNER_TEMP/mapper-rc2"
+          mkdir "$baseline"
+          curl --proto '=https' --tlsv1.2 -fsSL "https://codeload.github.com/surrealdb/surrealkit/tar.gz/$RC2" |
+            tar -xz -C "$baseline" --strip-components=3 "surrealkit-$RC2/packages/effect-surrealkit"
+          (cd "$baseline" && bun ci --ignore-scripts && bun run build)
+          node scripts/v3-mapper-bench.mjs "$baseline"
 
   test-node:
     name: Test Node
