@@ -138,6 +138,42 @@ use `surrealkv://path?versioned=true`. Both reject the older
 for older engines. No automatic path rewrite occurs. Browser persistence has
 a separate worker and storage contract in `@surrealdb/wasm`.
 
+### Recover a 3.x store on 4.x
+
+Use this route when a 4.x native addon refuses a directory written by 3.x,
+or before changing the engine that opens an existing store. With
+`@surrealdb/node-native` 4.0.0, 4.0.1, 4.0.2 and 4.1.0, the embedded client
+has no supported in-place conversion switch. Setting
+`SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X`, adding a URL option or changing the
+storage scheme did not enable conversion in the tested builds.
+
+1. Stop writers. Close every client and confirm storage release as above.
+   Keep the original directory, a verified backup and the old dependency lockfile.
+2. Use the matching 3.x reader on a copy. Select each namespace and database
+   and save its export separately. On the Effect SDK's Promise client,
+   `await db.export()` returns SurrealQL text.
+3. Open a **new, empty directory** with the pinned 4.x addon. Select the same
+   namespace and database, then run `await db.import(text)`. Close the client
+   and await storage release before reopening with an independent reader.
+4. Compare row counts, IDs, exact values and index definitions before cutover.
+   If verification fails, keep the old deployment and reconcile any newer writes.
+
+This checks current data. Verify history, permissions, secrets and external
+artifacts separately. Keep the original backup even after a successful import.
+
+From a source checkout with Node 22.19+ and Bun, run the disposable check on
+a host with binaries for all five addon versions. It accepts no store paths.
+Bun installs the pinned native peers in temporary directories. Each pair checks
+that a refused open leaves file contents unchanged, the 3.3.5 reader still
+works and a fresh SurrealKV restore survives a process restart.
+
+```sh
+bun install --frozen-lockfile
+bun run build:sdk
+bun run build:node
+node scripts/v3-native-recovery.mjs
+```
+
 ## Requirements
 
 - ES modules (`import`) - CommonJS (`require`) is not supported
