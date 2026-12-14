@@ -49,6 +49,12 @@ jobs:
       - name: Install the candidate alongside the unchanged floor controls
         run: |
           bun ci
+          npm view effect@latest version > "$RUNNER_TEMP/effect-current"
+          read -r current < "$RUNNER_TEMP/effect-current"
+          if [[ "$current" != "$SDK_EFFECT_CANDIDATE" ]]; then
+            echo "::error::Effect $current needs qualification. Update the candidate and its installed-version test together."
+            exit 1
+          fi
           bun add --no-save --ignore-scripts "effect@$SDK_EFFECT_CANDIDATE"
           git diff --exit-code -- package.json bun.lock
       - name: Build and verify both declaration surfaces and the offline suite
