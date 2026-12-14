@@ -700,7 +700,7 @@ jobs:
 
   # The scenarios of the SurrealDB protocol's conformance suite, run against this SDK's
   # build through the 3.0 driver in packages/tests/surrealdb/conformance. The suite comes from
-  # the surrealdb-protocol release which packages/tests pins as a dev dependency, fetched when
+  # the surrealdb-protocol commit which packages/tests pins as a dev dependency, fetched when
   # dependencies are installed: nothing from it is committed here.
   conformance:
     name: Conformance
@@ -710,9 +710,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The expected failures name each failure's step and message as SurrealDB 3.3 gives them,
-        # so the suite runs on that line.
-        surrealdb: ["v3.3.5"]
+        # All three must match the same expected steps and messages on both transports.
+        surrealdb: ["v3.3.5", "v4.0.2", "nightly"]
     steps:
       - name: Install SurrealDB ${{ matrix.surrealdb }}
         run: |
@@ -720,6 +719,22 @@ jobs:
             curl --proto '=https' --tlsv1.2 -sSf https://install.surrealdb.com | sh -s -- --nightly
           else
             curl --proto '=https' --tlsv1.2 -sSf https://install.surrealdb.com | sh -s -- --version ${{ matrix.surrealdb }}
+          fi
+
+      # Check the commands the runner uses, including the launcher's database selection.
+      - name: Verify the installed server
+        env:
+          SURREAL_CLI_OFFLINE: "1"
+          EXPECTED: ${{ matrix.surrealdb }}
+        run: |
+          surreal start --help > /dev/null
+          surreal version > "$RUNNER_TEMP/server-version.txt"
+          read -r actual _ < "$RUNNER_TEMP/server-version.txt"
+          echo "SurrealDB $actual"
+          if [ "$EXPECTED" = nightly ]; then
+            [[ "$actual" == *-nightly* ]]
+          else
+            test "$actual" = "${EXPECTED#v}"
           fi
 
       - name: Install Bun
@@ -756,6 +771,8 @@ jobs:
       # packages/tests/surrealdb/conformance/expected.ts; any other failure, and a listed scenario
       # that passes, fails the step.
       - name: Run the conformance suite
+        env:
+          SURREAL_CLI_OFFLINE: "1"
         run: bun run test:conformance --report conformance.json
 
       - name: Upload the conformance report

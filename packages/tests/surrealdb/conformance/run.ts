@@ -7,6 +7,11 @@
  * passes. So a scenario is left out only with its reason written down, as the 2.x job leaves out
  * its own, and the list cannot outlive the fix.
  *
+ * Use the installed `surreal` or set `SURREAL_BIN` to the database executable. Leave
+ * `SURREAL_URL` unset for a full run: the deny scenarios need servers with their own flags.
+ * Keep stderr captured so the runner can detect rejection of the experimental files target
+ * and restart without it on server versions that have removed it.
+ *
  * Arguments are passed to the runner: `--transport ws` and `--filter <regex>` narrow the run,
  * and a narrowed run does not ask that every listed scenario ran. `--report <file>` keeps the
  * runner's report: the runner always writes into a folder of this run's own, that file is
