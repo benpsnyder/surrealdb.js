@@ -195,7 +195,7 @@ export function writeFixed(
             view.setBigInt64(at, BigInt(value as number | bigint), true);
             return;
         case Kind.Float:
-            view.setFloat64(at, value as number, true);
+            view.setFloat64(at, Number(value), true);
             return;
         case Kind.I8:
             view.setInt8(at, sized(value));

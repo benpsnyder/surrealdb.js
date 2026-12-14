@@ -4,6 +4,7 @@ import type {
     Decimal,
     Duration,
     FileRef,
+    Float,
     Future,
     Geometry,
     Interval,
@@ -23,7 +24,11 @@ import type {
 
 import { Value } from "../value/value.ts";
 
-export type Jsonify<T> = T extends U64 ? string : T extends SizedNumber ? number : JsonifyValue<T>;
+export type Jsonify<T> = T extends U64
+    ? string
+    : T extends SizedNumber | Float
+      ? number
+      : JsonifyValue<T>;
 
 type JsonifyValue<T> = T extends
     | Date

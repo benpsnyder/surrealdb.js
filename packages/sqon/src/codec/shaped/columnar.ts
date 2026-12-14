@@ -474,7 +474,7 @@ function writeColumn(
         case Kind.Float:
             for (let i = 0; i < n; i++) {
                 if (states[i] === STATE_VALUE) {
-                    view.setFloat64(i * stride + base, values[i] as number, true);
+                    view.setFloat64(i * stride + base, Number(values[i]), true);
                 }
             }
             return;

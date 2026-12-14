@@ -5,7 +5,7 @@
  * its feature is built.
  *
  * The protocol pin d9cd1f1 keeps the 0.15.0 scenarios, including the plain CBOR check for
- * sized numbers on 4.x. Only the server launcher changed. The same two failures apply over
+ * sized numbers on 4.x. Only the server launcher changed. The same remaining failure applies over
  * WebSocket and HTTP on 3.3.5, 4.0.2 and the nightly build.
  */
 
@@ -29,7 +29,6 @@ const both = ["ws", "http"] as const;
 
 /** The scenarios the 3.0 driver is known to fail, by name. */
 export const expectedFailures = {
-    // The two limits the 2.x conformance job leaves out too (`.github/workflows/check.yml`).
     "deny-rpc-run-is-not-bypassed": {
         transports: both,
         reason: "run() is sent as a query of the function, not as the run method",
@@ -37,14 +36,6 @@ export const expectedFailures = {
         step: 1,
         op: "run",
         message: "expected an error, got 3",
-    },
-    "query-values-survive-the-full-stack": {
-        transports: both,
-        reason: "an integral float reads back as an integer",
-        owed: "the 2.x conformance job's list",
-        step: 1,
-        op: "query",
-        message: 'result[0].result.integral_float: expected {"$float":2}, got 2',
     },
 } as const satisfies { readonly [name: string]: ExpectedFailure };
 

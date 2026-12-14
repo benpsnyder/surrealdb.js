@@ -14,6 +14,7 @@ import {
     Decimal,
     F16,
     F32,
+    Float,
     I8,
     I16,
     I32,
@@ -51,6 +52,27 @@ const expectSame = (actual: unknown, expected: ReadonlyArray<SizedNumber>) => {
 };
 
 for (const transport of transports) {
+    test(`explicit and literal floats stay distinct from integers over ${transport}`, async () => {
+        const query = Effect.flatMap(Surreal, (db) =>
+            db.query("RETURN $n; RETURN 2; RETURN 3f; RETURN 1.25f", {
+                bindings: { n: new Float(2) },
+            }),
+        );
+        expect(await over(client(transport, 1), query)).toEqual([2, 2, 3, 1.25]);
+        const cbor = new CborCodec({ preserveIntegralFloats: true });
+        const cbor2 = new CborCodec({ version: 2, preserveIntegralFloats: true });
+        for (const codecs of [{ cbor }, { cbor, cbor2 }]) {
+            const [bound, integer, literal, fraction] = await over(
+                client(transport, 1, codecs),
+                query,
+            );
+            expect(bound instanceof Float && bound.value).toBe(2);
+            expect(integer).toBe(2);
+            expect(literal instanceof Float && literal.value).toBe(3);
+            expect(fraction).toBe(1.25);
+        }
+    });
+
     describe(`cbor.2, over ${transport}`, () => {
         testOn(cbor2Protocol)("reads the sized numbers as their kinds", async () => {
             const [values] = await over(

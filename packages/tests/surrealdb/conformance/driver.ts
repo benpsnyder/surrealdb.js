@@ -457,19 +457,28 @@ const closeAll = Effect.suspend(() => {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The codecs of the wire format a scenario pins (protocol 0.15.0's `format`), or the client's
- * own when none is named. Plain `cbor` is a client with no other codec. `cbor.2` cannot be
+ * Typed JSON distinguishes 2f from 2. Preserve that distinction on both negotiated codecs
+ * and when the runner pins plain `cbor`. `cbor.2` cannot be
  * insisted on: the client offers `cbor` beside it, and a server before 4.0 picks `cbor`, so the
  * driver answers `Unsupported` and the runner skips the scenario, as the protocol says.
  */
 const transportOf = (
     args: Args,
-): Effect.Effect<{ readonly codecs?: { readonly cbor: CborCodec } }, DriverFailure> => {
+): Effect.Effect<
+    { readonly codecs: { readonly cbor: CborCodec; readonly cbor2?: CborCodec } },
+    DriverFailure
+> => {
+    const cbor = new CborCodec({ preserveIntegralFloats: true });
     switch (args.format) {
         case undefined:
-            return Effect.succeed({});
+            return Effect.succeed({
+                codecs: {
+                    cbor,
+                    cbor2: new CborCodec({ version: 2, preserveIntegralFloats: true }),
+                },
+            });
         case "cbor":
-            return Effect.succeed({ codecs: { cbor: new CborCodec({}) } });
+            return Effect.succeed({ codecs: { cbor } });
         case "cbor.2":
             return Effect.fail(unsupported("way to insist on cbor.2: it offers cbor beside it"));
     }

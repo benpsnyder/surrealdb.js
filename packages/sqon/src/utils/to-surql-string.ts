@@ -4,6 +4,7 @@ import {
     Decimal,
     Duration,
     FileRef,
+    Float,
     Future,
     Geometry,
     Interval,
@@ -40,6 +41,8 @@ export function toSurqlString(input: unknown): string {
 
         if (input instanceof Geometry) return toSurqlString(input.toJSON());
 
+        if (input instanceof Float)
+            return Number.isFinite(input.value) ? `${input}f` : String(input);
         if (input instanceof Decimal) return `${input.toJSON()}dec`;
         if (input instanceof BigDecimal) return `${input.toString()}bigdec`;
 
