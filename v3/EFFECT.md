@@ -230,6 +230,7 @@ A name written `effect.Module` is a module imported from the barrel, which only 
 - `Schema.Int`
 - `Schema.Null`
 - `Schema.Number`
+- `Schema.Record`
 - `Schema.RedactedFromValue`
 - `Schema.String`
 - `Schema.Struct`
