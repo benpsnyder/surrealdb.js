@@ -145,6 +145,7 @@ describe("the pinned conformance suite", () => {
         const older = requiredCases("3.3.5", ["ws", "http"]);
         expect(current).toHaveLength(148);
         expect(current.filter((entry) => entry.skip !== undefined)).toHaveLength(57);
+        expect(requiredCases("4.0.0", ["ws", "http"])).toEqual(current);
         expect(requiredCases("4.2.0-nightly", ["ws", "http"])).toEqual(current);
         const sized = "query-sized-numbers-widen-over-plain-cbor";
         expect(older).toEqual(

@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { startServer } from "../../../../node_modules/@surrealdb/protocol/conformance/lib/server.ts";
+import sdk from "../../../sdk/package.json";
 import { requiredCases } from "./coverage.ts";
 import { type ConformanceTransport, expectedFailures } from "./expected.ts";
 import { describeProblem, type ReportedResult, verdictOf } from "./verdict.ts";
@@ -36,10 +37,15 @@ const { values } = parseArgs({
     },
 });
 
-const transports = values.transport.split(",").flatMap((name): Array<ConformanceTransport> => {
-    const trimmed = name.trim();
-    return trimmed === "ws" || trimmed === "http" ? [trimmed] : [];
-});
+const transports: ConformanceTransport[] = [];
+for (const item of values.transport.split(",")) {
+    const name = item.trim();
+    if ((name !== "ws" && name !== "http") || transports.includes(name)) {
+        console.error("Specify ws, http or both, once each.");
+        process.exit(1);
+    }
+    transports.push(name);
+}
 
 const folder = mkdtempSync(join(tmpdir(), "conformance-next-"));
 const report = join(folder, "report.json");
@@ -64,10 +70,15 @@ await runner.exited;
 let results: ReadonlyArray<ReportedResult> | undefined;
 try {
     // The report is the runner's JSON, written by this run: `{ adapter, results }`.
-    const parsed: { readonly results: ReadonlyArray<ReportedResult> } = JSON.parse(
-        readFileSync(report, "utf8"),
-    );
-    results = parsed.results;
+    const parsed: {
+        readonly adapter: { readonly name: string; readonly version: string };
+        readonly results: ReadonlyArray<ReportedResult>;
+    } = JSON.parse(readFileSync(report, "utf8"));
+    if (parsed.adapter?.name !== "surrealdb.js" || parsed.adapter.version !== sdk.version) {
+        console.error(`Expected the surrealdb.js ${sdk.version} driver in the conformance report.`);
+    } else {
+        results = parsed.results;
+    }
     if (values.report !== undefined) copyFileSync(report, values.report);
 } catch (cause) {
     console.error(`the runner wrote no report (exit ${runner.exitCode}):`, cause);

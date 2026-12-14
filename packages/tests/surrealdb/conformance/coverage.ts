@@ -2,6 +2,7 @@
  * The same inputs as the pinned runner, independent of its report. The package exports only
  * its client, so like run.ts we use the runner installed by the workspace's frozen install.
  */
+import { isVersionSupported } from "surrealdb";
 import {
     loadScenarios,
     type Scenario,
@@ -42,7 +43,7 @@ function unsupported(op: string, name: string, transport: ConformanceTransport) 
 
 function skipFor(scenario: Scenario, transport: ConformanceTransport, version: string) {
     if (!scenario.transports.includes(transport)) return `not applicable over ${transport}`;
-    if (scenario.since && Bun.semver.order(version, scenario.since) < 0) {
+    if (scenario.since && !isVersionSupported(version, scenario.since)) {
         return `needs server ${scenario.since}, have surrealdb-${version}`;
     }
     for (const step of scenario.steps) {
