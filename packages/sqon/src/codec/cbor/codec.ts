@@ -307,24 +307,22 @@ export class CborCodec implements ValueCodec<Uint8Array> {
             );
         }
 
+        // Primitive numbers have no value-class markers. Keep the visitor above this path.
+        if (typeof value === "number") {
+            if (Object.is(value, -0)) return encodeFloat(-0);
+            if (Number.isInteger(value) && (value > POW_2_53 || value < -POW_2_53)) {
+                const buf = new Uint8Array(9);
+                buf[0] = 251; // float64 (0xfb)
+                new DataView(buf.buffer, buf.byteOffset, 9).setFloat64(1, value, false);
+                return new Encoded(buf);
+            }
+            return strict(value);
+        }
+
         if (value && hasSymbol(value, SIZED_NUMBER_SYMBOL)) {
             return this.#encodeSized(value as SizedNumber);
         }
-
-        // An integer to JavaScript, but a float to SurrealDB
-        if (Object.is(value, -0)) return encodeFloat(-0);
         if (value instanceof Float) return encodeFloat(floatValue(value));
-
-        if (
-            typeof value === "number" &&
-            Number.isInteger(value) &&
-            (value > POW_2_53 || value < -POW_2_53)
-        ) {
-            const buf = new Uint8Array(9);
-            buf[0] = 251; // float64 (0xfb)
-            new DataView(buf.buffer, buf.byteOffset, 9).setFloat64(1, value, false);
-            return new Encoded(buf);
-        }
 
         if (value && hasSymbol(value, PLAIN_DATE_SYMBOL))
             return this.#encodeDate(value as PlainDate);
