@@ -898,19 +898,11 @@ jobs:
   # through effect-surrealkit's content mapper, is type-checked with tsc --runExternalCode, the
   # one program of this repository that runs a package's code while it is checked, and runs the
   # statement with execute against the newest 3.3 release the integration job tests.
-  # effect-surrealkit's JavaScript is not published, so it is built here from surrealkit's tag
-  # v1.0.0-rc.2, checked to be the commit recorded below, outside the checkout, and copied into
-  # the fixture's node_modules: it is no dependency of the workspace, and bun.lock is not touched.
-  # Experimental, and no other check depends on it: it gates once effect-surrealkit is published
-  # at a version whose statements are the SDK's protocol and the fixture installs it from there.
+  # Install the locked package only here. Omit peers so it uses this build and its Effect.
   surql-mapper:
     name: A .surql file through a content mapper
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 15
-    env:
-      SURREALKIT_TAG: v1.0.0-rc.2
-      SURREALKIT_COMMIT: 7f79b10092b64d6b04d2e354513d9af73f320dd5
     steps:
       - name: Install SurrealDB v3.3.5
         run: |
@@ -940,15 +932,9 @@ jobs:
           bun run build:connection
           bun run build:sdk
 
-      - name: Build effect-surrealkit from its tag
-        run: |
-          git clone --depth 1 --branch "$SURREALKIT_TAG" https://github.com/surrealdb/surrealkit "$RUNNER_TEMP/surrealkit"
-          test "$(git -C "$RUNNER_TEMP/surrealkit" rev-parse HEAD)" = "$SURREALKIT_COMMIT"
-          cd "$RUNNER_TEMP/surrealkit/packages/effect-surrealkit"
-          bun install --frozen-lockfile
-          bun run build
-          cd "$GITHUB_WORKSPACE"
-          bun packages/tests/surrealdb/mapper/install.ts "$RUNNER_TEMP/surrealkit/packages/effect-surrealkit"
+      - name: Install the released effect-surrealkit fixture
+        working-directory: packages/tests/surrealdb/mapper
+        run: bun ci --omit peer --ignore-scripts
 
       - name: Type-check the fixture with the content mapper
         working-directory: packages/tests/surrealdb/mapper
