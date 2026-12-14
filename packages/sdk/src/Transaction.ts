@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import type * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
-import { resultsOf } from "./answers.ts";
+import { allSucceeded, resultsOf } from "./answers.ts";
 import { BoundQuery, render } from "./BoundQuery.ts";
 import type { SessionId, TransactionId } from "./Brand.ts";
 import * as Capability from "./Capability.ts";
@@ -590,40 +590,41 @@ export const withTransactionOn =
             const schedule = options?.retryConflicts;
             // A shared error that also represents a non-conflict is ambiguous. Remember that
             // refusal for the whole attempt, whichever of the two calls finishes first.
-            type Evidence = WeakMap<object, TransactionConflict | null>;
-            let evidence: Evidence = new WeakMap();
+            type Evidence = { failures?: WeakMap<object, TransactionConflict | null> };
+            let evidence: Evidence = {};
             const record = (
                 seen: Evidence,
                 error: unknown,
                 conflict: TransactionConflict | undefined,
             ) => {
-                if (typeof error === "object" && error !== null && seen.get(error) !== null)
-                    seen.set(error, conflict ?? null);
+                if (typeof error !== "object" || error === null) return;
+                seen.failures ??= new WeakMap();
+                const failures = seen.failures;
+                if (failures.get(error) !== null) failures.set(error, conflict ?? null);
             };
             const reportedFor = (failure: unknown) =>
                 typeof failure === "object" && failure !== null
-                    ? (evidence.get(failure) ?? undefined)
+                    ? (evidence.failures?.get(failure) ?? undefined)
                     : undefined;
             // The wire failure belongs to this execution alone. Concurrent calls and the
             // decoder of a successful reply must never inherit another call's conflict.
-            const reports = new WeakMap<object, TransactionConflict>();
+            let reports: WeakMap<object, TransactionConflict> | undefined;
             const report = (error: unknown): Effect.Effect<void> =>
                 isTransactionConflict(error)
                     ? Effect.map(Effect.service(CurrentCall), (key) => {
-                          if (key !== undefined) reports.set(key, error);
+                          if (key === undefined) return;
+                          reports ??= new WeakMap();
+                          reports.set(key, error);
                       })
                     : Effect.void;
             const observe = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-                schedule === undefined
-                    ? call
-                    : Effect.suspend(() => {
-                          const key = {};
-                          const seen = evidence;
-                          return Effect.tapError(
-                              Effect.provideService(CurrentCall)(key)(call),
-                              (error) => Effect.sync(() => record(seen, error, reports.get(key))),
-                          );
-                      });
+                Effect.suspend(() => {
+                    const key = {};
+                    const seen = evidence;
+                    return Effect.tapError(Effect.provideService(CurrentCall)(key)(call), (error) =>
+                        Effect.sync(() => record(seen, error, reports?.get(key))),
+                    );
+                });
             const observeReported =
                 (seen: Evidence) =>
                 (error: unknown): Effect.Effect<void> =>
@@ -631,7 +632,7 @@ export const withTransactionOn =
                         record(seen, error, isTransactionConflict(error) ? error : undefined),
                     );
             const answered = (call: Call, raw: unknown): Effect.Effect<void> =>
-                call.method === "query" || call.method === "gql"
+                (call.method === "query" || call.method === "gql") && !allSucceeded(raw)
                     ? Effect.catch(Effect.asVoid(resultsOf(raw)), report)
                     : Effect.void;
             function request(
@@ -675,7 +676,7 @@ export const withTransactionOn =
                 );
             const once = Effect.uninterruptibleMask((restore) =>
                 Effect.gen(function* () {
-                    evidence = new WeakMap();
+                    evidence = {};
                     // A detached session begins nothing. Waiting for the session's start, and for
                     // a connection, can be interrupted: only the begin itself cannot.
                     const began = yield* Clock.currentTimeMillis;
@@ -721,20 +722,22 @@ export const withTransactionOn =
                                     : Effect.fail(transactionEnded()),
                         ),
                     );
-                    const handle = observed(
-                        handleOf<RegionBound>(
-                            Object.freeze({
-                                transport: reporting,
-                                session: route.session,
-                                transaction,
-                                admit,
-                                recheck: () =>
-                                    route.recheck?.() ?? (open ? undefined : transactionEnded()),
-                            }),
-                        ),
-                        observe,
-                        observeReported(evidence),
+                    const calls = handleOf<RegionBound>(
+                        Object.freeze({
+                            transport: reporting,
+                            session: route.session,
+                            transaction,
+                            admit,
+                            recheck: () =>
+                                route.recheck?.() ?? (open ? undefined : transactionEnded()),
+                        }),
                     );
+                    // The ordinary handle already refuses writes. Only a retry schedule needs
+                    // the proxy that observes calls and streams.
+                    const handle =
+                        schedule === undefined
+                            ? Object.freeze(calls)
+                            : observed(calls, observe, observeReported(evidence));
                     // A body that throws before it gives its Effect fails here, as a defect, and
                     // is cancelled like any other failure.
                     const exit = yield* Effect.exit(

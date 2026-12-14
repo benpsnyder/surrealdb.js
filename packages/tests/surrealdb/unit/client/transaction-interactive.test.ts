@@ -499,29 +499,58 @@ describe("decision 37: withTransaction repeats a conflict only with retryConflic
         expect(kinds(transactions.steps)).toStrictEqual(["begin", "cancel", "begin", "commit"]);
     });
 
-    test("the handle, whose calls are observed, refuses every write (decision 35)", async () => {
-        const { withTransaction, provide } = conflicted(0);
-        const exit = await provide(
-            withTransaction((tx) =>
-                Effect.sync(() => {
-                    const before = tx.query;
-                    return {
-                        set: Reflect.set(tx, "query", undefined),
-                        defined: Reflect.defineProperty(tx, "extra", { value: 1 }),
-                        deleted: Reflect.deleteProperty(tx, "query"),
-                        same: tx.query === before || typeof tx.query === "function",
-                        extra: Reflect.has(tx, "extra"),
-                    };
-                }),
+    for (const retries of [false, true]) {
+        test(`the handle refuses every write with retries ${retries ? "on" : "off"} (decision 35)`, async () => {
+            const { withTransaction, provide } = conflicted(0);
+            const exit = await provide(
+                withTransaction(
+                    (tx) =>
+                        Effect.sync(() => {
+                            const before = tx.query;
+                            return {
+                                set: Reflect.set(tx, "query", undefined),
+                                defined: Reflect.defineProperty(tx, "extra", { value: 1 }),
+                                deleted: Reflect.deleteProperty(tx, "query"),
+                                same: tx.query === before || typeof tx.query === "function",
+                                extra: Reflect.has(tx, "extra"),
+                            };
+                        }),
+                    retries ? { retryConflicts: Schedule.recurs(1) } : {},
+                ),
+            );
+            expect(successOf(exit)).toStrictEqual({
+                set: false,
+                defined: false,
+                deleted: false,
+                same: true,
+                extra: false,
+            });
+        });
+    }
+    test("observing a successful query reads its statement statistics only once", async () => {
+        let reads = 0;
+        const entry = {
+            ...ok(1),
+            get time() {
+                reads++;
+                return "1ms";
+            },
+        };
+        const transport = scriptedTransport(() => Effect.succeed([entry, entry]));
+        const transactions = scriptedTransactions(transport.shape.connection, {});
+        const run = withTransactionOn(
+            { transport: transport.shape, session: undefined, admit: Effect.void },
+            handleOf,
+        );
+        const exit = await Effect.runPromiseExit(
+            Effect.provide(
+                run((tx) => tx.query("RETURN 1; RETURN 1"), { retryConflicts: Schedule.recurs(1) }),
+                Layer.succeed(Capability.Transactions, transactions.shape),
             ),
         );
-        expect(successOf(exit)).toStrictEqual({
-            set: false,
-            defined: false,
-            deleted: false,
-            same: true,
-            extra: false,
-        });
+        expect(successOf(exit)).toStrictEqual([1, 1]);
+        expect(reads).toBe(2);
+        expect(kinds(transactions.steps)).toStrictEqual(["begin", "commit"]);
     });
 
     test("a conflict the body made itself is not repeated: it is not the transaction's", async () => {
