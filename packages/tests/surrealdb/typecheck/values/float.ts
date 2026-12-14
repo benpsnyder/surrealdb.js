@@ -1,6 +1,15 @@
 /** Public consumer, checked against both the source and the built SDK declarations. */
 import { CborCodec, Float, RecordId, ShapedCodec, Surreal } from "surrealdb";
 
+import type { FloatFromNumber, FloatSchema } from "surrealdb/schema";
+
+export function floatSchema(n: typeof FloatFromNumber.Encoded): typeof FloatSchema.Type {
+    return new Float(n);
+}
+
+// @ts-expect-error A primitive number is an encoded input, not a preserved Float.
+export const plain: typeof FloatSchema.Type = 2;
+
 export function numericCodecs(): void {
     const codecs = {
         cbor: new CborCodec({ preserveIntegralFloats: true }),
