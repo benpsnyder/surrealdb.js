@@ -41,141 +41,102 @@ View the JavaScript SDK documentation [here](https://surrealdb.com/docs/sdk/java
 
 Despite the name, this package works in **Node.js**, **Bun**, and **Deno**. It is not used in browsers - use [`@surrealdb/wasm`](https://www.npmjs.com/package/@surrealdb/wasm) for that.
 
-Install it alongside [`surrealdb`](https://www.npmjs.com/package/surrealdb) and register the engine when constructing your client.
+## Effect SDK 3.0
 
-## How to install
+Use the matching SDK, Node wrapper and one copy of Effect. The separate
+`@surrealdb/node-native` peer contains the actual database. Pin the engine
+and wrapper independently and check the version you loaded.
 
-This package has peer dependencies on `surrealdb` and `@surrealdb/node-native`. The latter is the SurrealDB engine itself, so you choose which engine version you run: npm 7+ and bun install the newest compatible release automatically, or install a specific one yourself (e.g. `npm i @surrealdb/node-native@4.0.0`).
+```ts
+import { NodeEngine } from "@surrealdb/node";
+import { Effect } from "effect";
 
-Install them:
-
-```sh
-# using npm
-npm i surrealdb @surrealdb/node
-
-# or using pnpm
-pnpm i surrealdb @surrealdb/node
-
-# or using yarn
-yarn add surrealdb @surrealdb/node
-
-# or using bun
-bun add surrealdb @surrealdb/node
+const version = await Effect.runPromise(NodeEngine.version);
+const memory = NodeEngine.layer({ storage: "memory" });
 ```
 
-## Choosing the engine version
+Use `NodeEngine.layer` for a normal scoped client. For a directory that must
+be reused, removed or handed to another process, create one
+`ownedNodeStorage` per acquisition. Give it an outer scope that stays open through the wait. Build its layer once. A second independent
+build fails with `SurrealConnectError` and leaves the first receipt intact.
 
-The SurrealDB engine is a separate package, `@surrealdb/node-native`, that this package declares as a peer dependency. Its version is independent of the version of `@surrealdb/node`, so you decide which SurrealDB release runs inside your process.
+### Promise client
 
-```sh
-# Install a specific engine release alongside the driver
-npm i surrealdb @surrealdb/node @surrealdb/node-native@4.0.0
-```
+```ts
+import { ownedNodeStorage } from "@surrealdb/node";
+import { Effect, Exit, Layer, Scope } from "effect";
+import { Surreal } from "surrealdb";
+import { SurrealClient } from "surrealdb/promise";
 
-```jsonc
-// package.json
-{
-    "dependencies": {
-        "surrealdb": "^2.2.1",
-        "@surrealdb/node": "^3.2.0",
-        // Pin exactly for reproducible builds, or use a range to follow new releases
-        "@surrealdb/node-native": "4.0.0"
+const scope = await Effect.runPromise(Scope.make());
+try {
+    const owner = await Effect.runPromise(
+        Scope.provide(ownedNodeStorage({ storage: "surrealkv://demo" }), scope),
+    );
+    const db = await SurrealClient.connect(
+        Surreal.layer().pipe(Layer.provideMerge(owner.layer)),
+    );
+    try {
+        await db.query("RETURN 42");
+    } finally {
+        await db.close();
+        await Effect.runPromise(owner.awaitReleased("5 seconds"));
     }
+} finally {
+    await Effect.runPromise(Scope.close(scope, Exit.void));
 }
 ```
 
-If you don't install the engine yourself, your package manager picks the newest release that satisfies the peer range, so two installs of the same `@surrealdb/node` can end up with different engines. Commit your lockfile, or pin the engine as above, if you need every install to match.
-
-To see which engine is actually loaded, for example when reporting a bug:
+### Effect program
 
 ```ts
-import { engineVersion } from "@surrealdb/node";
-
-console.log(engineVersion()); // "4.0.0"
-```
-
-Only engine versions inside the peer range declared by `@surrealdb/node` are supported. Installing one outside it makes your package manager report a peer dependency conflict.
-
-## Getting started
-
-Register the Node.js engine when you create a `Surreal` client, then connect to an embedded endpoint:
-
-```ts
-import { createNodeEngines } from "@surrealdb/node";
+import { ownedNodeStorage } from "@surrealdb/node";
+import { Effect, Layer } from "effect";
 import { Surreal } from "surrealdb";
 
-const db = new Surreal({
-    engines: createNodeEngines(),
+const program = Effect.gen(function* () {
+    const owner = yield* ownedNodeStorage({ storage: "surrealkv://demo" });
+    const live = Surreal.layer().pipe(Layer.provideMerge(owner.layer));
+    const query = Effect.flatMap(Surreal, (db) => db.query("RETURN 42"));
+    const answer = yield* Effect.exit(Effect.provide(query, live));
+    const release = yield* Effect.exit(owner.awaitReleased("5 seconds"));
+    return { answer, release };
 });
-
-await db.connect("mem://");
-
-await db.use({ namespace: "test", database: "test" });
-
-await db.query("CREATE person SET name = 'Tobie'");
+const result = await Effect.runPromise(Effect.scoped(program));
 ```
 
-To connect to remote SurrealDB instances as well as embedded databases, combine the Node.js engine with the SDK's remote engines:
+The two exits keep the request outcome separate from the storage outcome.
+Check both. A successful release means the native `free()` completed. Other
+processes can still compete for the directory.
 
-```ts
-import { createNodeEngines } from "@surrealdb/node";
-import { Surreal, createRemoteEngines } from "surrealdb";
+### Shutdown and storage
 
-const db = new Surreal({
-    engines: {
-        ...createRemoteEngines(),
-        ...createNodeEngines(),
-    },
-});
-```
+`db.close()` ends client dispatch and never rejects. An interrupted caller can
+leave a native statement running. Closing the client requests release once,
+and the native engine can retain its file lock until that statement ends.
+The ordinary close keeps its existing bounded wait and diagnostics.
+Only reuse the directory after the owner's `awaitReleased` succeeds.
 
-### Storage backends
+Each wait is capped at five seconds. The typed `NodeStorageReleaseError`
+distinguishes five outcomes.
 
-The engine supports in-memory and on-disk storage:
+- `owner-closed` means the observing scope closed before the engine confirmed release.
+- `invalid-timeout` means the wait was negative or its duration could not be read.
+- `pending` means release has not been confirmed by the deadline. Keep the
+  owner and wait again, without repeating the write or calling `free()`.
+- `failed` means native release failed. Do not assume the lock was released.
+- `not-opened` means acquiring this engine failed. Inspect the original
+  `SurrealConnectError`.
 
-```ts
-// In-memory (data is lost when the process exits)
-await db.connect("mem://");
+The wait bounds observation of release. It cannot interrupt native startup or a running statement. Interrupting a wait stops that observer only. The owner keeps the same
+outcome for concurrent and repeated waits.
 
-// RocksDB persistence
-await db.connect("rocksdb://path/to/storage.db");
-
-// SurrealKV persistence
-await db.connect("surrealkv://path/to/storage.db");
-
-// SurrealKV with versioned storage for temporal queries
-await db.connect("surrealkv+versioned://path/to/storage.db");
-```
-
-### Connection options
-
-Pass optional engine configuration to `createNodeEngines`:
-
-```ts
-const db = new Surreal({
-    engines: createNodeEngines({
-        query_timeout: 30,
-        capabilities: {
-            scripting: true,
-        },
-    }),
-});
-```
-
-### Closing the connection
-
-When using the embedded engine, call `.close()` when you are done to shut down the database cleanly:
-
-```ts
-await db.close();
-```
-
-## Package contents
-
-| Export | Description |
-| --- | --- |
-| `createNodeEngines(options?)` | Registers `mem`, `rocksdb`, `surrealkv`, and `surrealkv+versioned` engine factories |
-| `NodeEngine` | The underlying engine implementation (advanced use) |
+Use `memory`, `surrealkv://path`, or `rocksdb://path` with an addon that
+supports that backend. For versioned SurrealKV on native 4.0.2 and 4.1.0,
+use `surrealkv://path?versioned=true`. Both reject the older
+`surrealkv+versioned://path` spelling even though the wrapper still accepts it
+for older engines. No automatic path rewrite occurs. Browser persistence has
+a separate worker and storage contract in `@surrealdb/wasm`.
 
 ## Requirements
 
