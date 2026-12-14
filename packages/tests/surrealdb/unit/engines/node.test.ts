@@ -120,6 +120,26 @@ describe("NodeEngine", () => {
         }
     });
 
+    test("a closing owner refuses acquisition before its own finalizer runs", async () => {
+        const outcome = await Effect.runPromise(
+            Effect.gen(function* () {
+                const scope = yield* Scope.make();
+                const owner = yield* Scope.provide(ownedNodeStorage({ storage: "memory" }), scope);
+                let accepted: boolean | undefined;
+                yield* Scope.addFinalizer(
+                    scope,
+                    Effect.gen(function* () {
+                        const built = yield* Effect.exit(Effect.scoped(Layer.build(owner.layer)));
+                        accepted = Exit.isSuccess(built);
+                    }),
+                );
+                yield* Scope.close(scope, Exit.void);
+                return accepted;
+            }),
+        );
+        expect(outcome).toBe(false);
+    });
+
     test("an unused owner refuses acquisition and reports an unconfirmed close after scope exit", async () => {
         const owner = await Effect.runPromise(
             Effect.scoped(ownedNodeStorage({ storage: "memory" })),

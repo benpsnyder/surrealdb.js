@@ -178,7 +178,7 @@ export const ownedNodeStorage = (
         );
         const layer = engineLayer((left) =>
             Effect.suspend(() => {
-                if (used || Deferred.isDoneUnsafe(done))
+                if (used || scope.state._tag === "Closed")
                     return Effect.fail(
                         new SurrealConnectError({
                             attempts: 0,
