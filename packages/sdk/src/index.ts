@@ -38,6 +38,7 @@ export type * from "./Clauses.ts";
 export * from "./Expr.ts";
 export * from "./errors.ts";
 export type { DataStream, FetchOptions, Nullable, Version, VersionInfo } from "./Helpers.ts";
+export { HttpQueryBudget } from "./HttpQueryBudget.ts";
 // The reader of a server's error and the gates of the features that depend on the version, for
 // a transport built outside the core, as the embedded engines are: one copy of each, so that an
 // engine reads an error and gates a feature as the core's own transports do.
