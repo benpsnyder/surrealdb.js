@@ -558,8 +558,9 @@ describe("transactions and live queries through the client's own layer, over Web
                         database: Database("separate"),
                         auth: Auth.provider(Effect.succeed(root)),
                     });
+                    // SurrealDB 3.0.0 can create the selected database on session setup.
                     yield* other.query(
-                        "DEFINE DATABASE separate; DEFINE FUNCTION fn::local() { RETURN 2; }",
+                        "DEFINE DATABASE IF NOT EXISTS separate; DEFINE FUNCTION fn::local() { RETURN 2; }",
                     );
                     const first = yield* db.run("fn::local", [], { decoder: Schema.Number });
                     const second = yield* other.run("fn::local", [], { decoder: Schema.Number });
