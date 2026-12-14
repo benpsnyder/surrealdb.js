@@ -1,0 +1,39 @@
+{
+    "name": "@surrealdb/wasm",
+    "version": "4.2.0",
+    "type": "module",
+    "license": "Apache-2.0",
+    "description": "Emeddable WebAssembly browser engine for SurrealDB",
+    "homepage": "https://github.com/surrealdb/surrealdb.js",
+    "keywords": [
+        "surrealdb",
+        "surrealdb.js",
+        "wasm",
+        "browser",
+        "embedded"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/surrealdb/surrealdb.js.git"
+    },
+    "engines": {
+        "node": ">=22.19.0"
+    },
+    "peerDependencies": {
+        "effect": "^4.1.7",
+        "surrealdb": "^3.0.0-0",
+        "@surrealdb/wasm-native": "^3.3.0-beta.3 || ^4.0.0"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.mjs"
+        },
+        "./worker": {
+            "default": "./dist/worker-agent.mjs"
+        }
+    },
+    "files": [
+        "dist"
+    ]
+}
