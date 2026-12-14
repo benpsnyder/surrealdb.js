@@ -955,7 +955,9 @@ jobs:
 
       - name: Type-check the fixture with the content mapper
         working-directory: packages/tests/surrealdb/mapper
-        run: bun ../../../../node_modules/typescript-native/bin/tsc -p . --runExternalCode
+        run: |
+          bun ../../../../node_modules/typescript-native/bin/tsc -p tsconfig.bindings.json --runExternalCode
+          bun ../../../../node_modules/typescript-native/bin/tsc -p . --runExternalCode
 
       - name: Run the fixture against the server
         working-directory: packages/tests/surrealdb/mapper

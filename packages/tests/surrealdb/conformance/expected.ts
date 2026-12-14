@@ -44,7 +44,7 @@ export const expectedFailures = {
         owed: "the 2.x conformance job's list",
         step: 1,
         op: "query",
-        message: 'integral_float: expected {"$float":2}, got 2',
+        message: 'result[0].result.integral_float: expected {"$float":2}, got 2',
     },
 } as const satisfies { readonly [name: string]: ExpectedFailure };
 

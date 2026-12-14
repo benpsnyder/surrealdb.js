@@ -3,9 +3,8 @@
  *
  * Runs SurrealDB's conformance scenarios through `driver.ts` with the runner of the installed
  * `@surrealdb/protocol`, then judges the report against `expected.ts`: it passes when every
- * failure is one the list expects, on that transport, and no scenario the list expects to fail
- * passes. So a scenario is left out only with its reason written down, as the 2.x job leaves out
- * its own, and the list cannot outlive the fix.
+ * requested scenario appears once per transport, each skip matches the pinned scenario and
+ * driver limitation, and each listed failure occurs with its exact message.
  *
  * Use the installed `surreal` or set `SURREAL_BIN` to the database executable. Leave
  * `SURREAL_URL` unset for a full run: the deny scenarios need servers with their own flags.
@@ -18,10 +17,13 @@
  * judged and then copied to `--report`, so a report an earlier run left is never judged, and a
  * runner that writes none fails the gate (N20).
  */
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { startServer } from "../../../../node_modules/@surrealdb/protocol/conformance/lib/server.ts";
+import { requiredCases } from "./coverage.ts";
 import { type ConformanceTransport, expectedFailures } from "./expected.ts";
 import { describeProblem, type ReportedResult, verdictOf } from "./verdict.ts";
 
@@ -74,10 +76,19 @@ try {
 }
 if (results === undefined) process.exit(1);
 
-const verdict = verdictOf(results, expectedFailures, {
-    complete: values.filter === undefined,
-    transports,
-});
+// Check the selected server independently of its skip messages. With SURREAL_URL the
+// runner's startServer reads /version on that server and starts no local process.
+const version = process.env.SURREAL_URL
+    ? (await startServer()).version.replace(/^surrealdb-/, "")
+    : execFileSync(process.env.SURREAL_BIN ?? "surreal", ["version"], { encoding: "utf8" })
+          .trim()
+          .split(/\s+/)[0];
+if (!version || !/^\d+\.\d+\.\d+([+-]|$)/.test(version)) {
+    console.error("Cannot identify the conformance server version");
+    process.exit(1);
+}
+const filter = values.filter === undefined ? undefined : new RegExp(values.filter);
+const verdict = verdictOf(results, expectedFailures, requiredCases(version, transports, filter));
 
 console.log(
     `\nconformance gate: ${verdict.passed} passed, ${verdict.failedAsExpected} failed as conformance/expected.ts says, ${verdict.skipped} skipped`,
