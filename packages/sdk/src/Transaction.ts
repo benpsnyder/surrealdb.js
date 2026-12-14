@@ -725,6 +725,7 @@ export const withTransactionOn =
                     const calls = handleOf<RegionBound>(
                         Object.freeze({
                             transport: reporting,
+                            ...(schedule === undefined ? {} : { observeInvocation: observe }),
                             session: route.session,
                             transaction,
                             admit,

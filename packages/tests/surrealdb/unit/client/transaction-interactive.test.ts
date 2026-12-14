@@ -666,6 +666,44 @@ describe("decision 37: withTransaction repeats a conflict only with retryConflic
         classify: (failure) => new Refused(failure),
     });
 
+    test("an API query conflict retries the whole transaction through a derived API", async () => {
+        let queries = 0;
+        const transport = scriptedTransport(
+            () =>
+                Effect.succeed([
+                    ++queries === 1
+                        ? failed("Query", "TransactionConflict")
+                        : ok({ status: 200, body: "done" }),
+                ]),
+            ["api", "transactions"],
+        );
+        const transactions = scriptedTransactions(transport.shape.connection);
+        const run = withTransactionOn(
+            { transport: transport.shape, session: undefined, admit: Effect.void },
+            handleOf,
+        );
+        const exit = await Effect.runPromiseExit(
+            Effect.provide(
+                run(
+                    (tx) =>
+                        tx
+                            .api()
+                            .header("x-test", "value")
+                            .header("other", null)
+                            .get("/probe", { value: true }),
+                    { retryConflicts: Schedule.recurs(1) },
+                ),
+                Layer.succeed(Capability.Transactions, transactions.shape),
+            ),
+        );
+        expect(successOf(exit)).toBe("done");
+        expect(transport.calls.map((call) => call.transaction)).toEqual([
+            sealedTransaction("tx-1"),
+            sealedTransaction("tx-2"),
+        ]);
+        expect(kinds(transactions.steps)).toEqual(["begin", "cancel", "begin", "commit"]);
+    });
+
     test("gql repeats a server conflict in a statement envelope", async () => {
         const { transactions, transport, withTransaction, provide } = conflicted(1);
         const exit = await provide(
