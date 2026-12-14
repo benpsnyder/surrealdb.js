@@ -281,6 +281,7 @@ The compiler is TypeScript 7.1.0-beta and the Effect is 4.1.7.
 | | A token the server gives is made `Redacted` as it is read, and does not print as text, as JSON or when inspected; a password is exposed only into the call that sends it; an answer that holds no token is refused without being kept in the error | example test | `unit/client/sessions.test.ts`: "tokens do not print, as text, as JSON or when inspected", "an answer with no token is a protocol error that does not hold the answer", "a record sign-in sends its variables beside the access, and keeps none"; `integration/client/client.test.ts`: "signin, signup, authenticate and invalidate" | proved |
 | | `revoke` takes the branded, `Redacted` tokens, and a refresh token is not an access token | type test | `typecheck/client/session-state.ts`: `plainTokens`, `swapped` | proved |
 | 30 | A capability cannot be used without being provided, or granted with another's value | type test | `typecheck/client/capabilities.ts`: `ungranted`, `withoutLive`, `wrongOne`, `mixedUp`, `empty`, `nameOnly`, `exact` | proved |
+| | Bounded HTTP query bodies require a paired opt-in grant. No other layer gains it. | type test, example test | `typecheck/transport/http-query-budget.ts` checks `exact`, `operation`, `promise`, `missing`, `wrong`, `embedded`, `ws` and `copied`. `unit/transport/http-query-budget.test.ts` swaps owners and interleaves requests. `unit/transport/http-query-limit.test.ts` checks negotiated bytes, variables and the RPC id width boundary. | proposed, focused local proof only |
 | | Streamed rows depend on the server's version as well as on `Capability.Streaming`: a server before 3.3.0 is refused by its version, unsent; one that can stream by its version and refuses a stream before it began never ran it, and it is answered buffered, as 2.2.2 answered it; a refusal of the caller is the stream's failure | example test, integration test | `unit/client/streaming-intent.test.ts`: "is answered buffered, as 2.2.2 answered it, when the server cannot stream it", "a refusal that is not the server being unable is not asked again"; `integration/client/streaming-denied.test.ts`: "is still answered, buffered, and so is a query merely awaited", "a caller refused is not the server being unable, and may sign in and stream", `integration/client/streaming-intent.test.ts`: "a server which is known to predate streaming is never asked to stream" | proved on 2.3.7, 3.0.0, 3.3.4 and 4.0.0 |
 | | A session's `api({ endpoint: true })` needs `Capability.Endpoints`, and a client whose layer does not grant it cannot call one; a transaction has no endpoint form, and an `endpoint` that is only a `boolean` fits no form | type test, example test | `typecheck/client/api.ts`: `endpointChannels`, "an `endpoint` only known to be a boolean: which form the call takes is not in its type", "a transaction's calls run inside it, by `api::invoke`: it has no endpoint form"; `typecheck/promise/api.ts`: "the layer did not provide `Capability.Endpoints`"; `unit/client/api-endpoint.test.ts` | proved |
 | | A capability's value holds the connection that granted it, which cannot be made up or copied | type test | `typecheck/client/capabilities.ts`: `madeUpConnection`, `copiedConnection`, `wrongValue`; `typecheck/transport/transport.ts`: `madeUp`, `copied`, `named`, `unbound`, the assignment to `live.connection` | proved |
@@ -421,7 +422,7 @@ One row for each code rule of [`AGENTS.md`](../AGENTS.md), by the words it begin
 | Proof comes with the code. | `v3:rules` `skip`; review | Whether a skipped test has its row in the ledger; a modifier the rule does not list, such as `todoIf` |
 | Formatting and lint | `bun run qc` | |
 
-## What this slice did not prove
+## Historical limits at the switch
 
 - The server suites ran against SurrealDB 3.3.4 only, at the fourth integration: the 2.x suites over WebSocket (2456 pass), HTTP (2388), Node (2299) and WASM (2296), with none failing; `bun run v3:integration`, 628 pass, which runs the harness on all four targets and the machine's, transport's, client's, transaction and live port's and facade's server files; and the 3.0 conformance driver (`bun run test:conformance:next` then, `bun run test:conformance` since the switch: 71 passed, 10 failed, 67 skipped). Each of the 10 is on `conformance/expected.ts` with its reason: import, which is not built, and the two limits the 2.x conformance job leaves out. Two of the 628 passes are expected-failure registrations (`integration/ported/transactions.test.ts`, the early `RETURN`; `integration/ported/abort.test.ts`, the Node engine's interrupted stream), which since the edges lane's last wave pass only when the body fails with the failure the mark names, and fail on a set-up failure, a pass or another failure (N19: `integration/judge.ts`, `unit/harness/judge.test.ts`, the negative type test `failingWithReasonOnly` in `typecheck/integration/harness.ts`); and the conformance gate counts a failure of a listed scenario as the expected one only at its step, in its op and with its message, and judges only the report this run wrote (N20: `unit/conformance/verdict.test.ts`); the conformance driver answers `KILLED` only for a query the client says was killed (N21: `unit/conformance/driver.test.ts`, "the end of a live query"). No other server version was run.
 - No row is `declared` any more: the examples of `typecheck/target` are checked against the real source of every entry by `bun run v3:target`. A row "proved for the declared surface" is proved for the types in `packages/sdk/src`.
@@ -438,6 +439,44 @@ One row for each code rule of [`AGENTS.md`](../AGENTS.md), by the words it begin
   - Left open after the final fixes: when a streamed query's client limit and the transport's own timeout fall at the same instant, the client's fallback may answer instead of the transport's; both fail with `SurrealTimeoutError({ sent: true })`. The matrix was not run on 2.7.0, 3.1.0 or 3.2.0 at the final fixes.
   - On a 2.x server (2.2.7, 2.3.7, 2.7.0), a failed transaction's cause has no kind, so it cannot be the tagged class a 3.x server's would be: `unit/client/tx-live-port.server.ts`, "a failure rolls back every query, and is the error that made it fail", is gated before 3.0.0. The cause itself is found by 2.2.2's one pattern (decision 25, ruling 14), proved on 2.3.7 by `integration/ported/transactions.test.ts`, "fails with the failure of a constraint, and keeps everything which was there". On SurrealDB 3.3.4 each gated case runs and passes.
   - The root `package.json` keeps five development dependencies that nothing in the repository imports: `signale`, `@types/signale`, `esbuild`, `esbuild-plugin-tsc` and `bun-types`. Removing them re-resolves other packages in `bun.lock`, so they stay until a change of the lockfile is wanted for its own sake.
+
+## Alpha.11 checks
+
+- **Declarations.** The build compares the runtime names of all four entries
+  with the values in the generated declarations. Explicit type lists keep
+  the internals of `Clauses`, `Live`, `Sql` and `Transaction` private.
+  The previous package exposed 17 values in declarations alone. Both directions
+  now agree for 192 root, 51 schema, 34 Promise and four testing exports.
+  `unit/driver/build.test.ts` proves that renamed values survive and that a
+  missing value or declaration fails the check.
+- **Imports and resolution.** `v3:imports` checks both Effect 4.1.7 and
+  4.2.1 in the workflow. The candidate job verifies the resolved version
+  without changing the minimum in the manifest or the lockfile. Both
+  installations retained the single type-only exception in
+  [UNSTABLE.md](UNSTABLE.md). A fresh hoisted resolution and library-only
+  declaration projects isolate the build host's types. Agent Memory
+  reads the package version directly. The five unused direct dependencies
+  listed in the historical review are gone.
+- **Startup.** The client can abandon a supervised Node open.
+  `unit/engines/node.test.ts` covers client scope closure before and during
+  acquisition, caller interruption, late completion and exactly one release.
+  The application must keep the startup scope alive. On the dedicated
+  WebAssembly worker, `unit/engines/wasm.test.ts` interrupts the initial
+  handshake and verifies one termination with no close request.
+- **Telemetry.** [The instrumentation proposal](https://github.com/surrealdb/surrealdb.js/pull/544)
+  offers a separate wrapper. The client already uses the application's
+  Effect tracer. The two entry points emit the same client operation and
+  nested HTTP RPC span. `unit/transport/rpc-span.test.ts` checks parentage,
+  completion timing and the absence of SQL, bound values, host and answers
+  from their names and attributes. `unit/client/telemetry.test.ts` checks
+  the operation attributes. No second instrumentation layer is required.
+- **Mapper.** A decoder called with supplied results has no evidence of
+  execution. A failed decode in an open transaction is provisional and
+  rolls back. After an acknowledged root operation, the mapper retains the
+  write-outcome warning. `mapper/surql.server.ts` exercises all three with
+  the same typed file against the pinned rc.9 package.
+- **Coverage.** The [proof index](PARITY-PROOFS.md) separates the original
+  measurement from updates and identifies the check for every retained row.
 
 ## Keeping it true
 
