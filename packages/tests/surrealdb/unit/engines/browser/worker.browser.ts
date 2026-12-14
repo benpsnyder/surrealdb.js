@@ -241,7 +241,7 @@ describe("WasmEngine in a browser", () => {
             after: 5,
             reusable: [["a"]],
             blocked: 1,
-            afterClose: "closed",
+            afterClose: "AbortError",
             finished: true,
             terminated: 1,
             branch: [["a"]],

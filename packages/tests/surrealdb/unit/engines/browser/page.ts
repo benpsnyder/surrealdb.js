@@ -15,7 +15,6 @@ import {
     Surreal,
     SurrealCallTerminatedError,
     SurrealConnectError,
-    SurrealConnectionUnavailableError,
     Table,
     type Transport,
     Uuid,
@@ -263,8 +262,7 @@ async function pressure(fail = false) {
     if (!fail) {
         result.afterClose = await paused.next().then(
             () => "unexpected",
-            (error: unknown) =>
-                error instanceof SurrealConnectionUnavailableError ? error.reason : "untyped",
+            (error: unknown) => (error instanceof DOMException ? error.name : "unexpected"),
         );
         result.finished = (await paused.next()).done;
     }

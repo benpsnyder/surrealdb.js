@@ -4,9 +4,10 @@
  * Each loop opens the stream in a scope of its own, a child of the scope that owns it, and pulls
  * from it one chunk at a time, so the reader sets the pace. The scope closes when the loop ends,
  * however it ends: the stream is done, it fails, the loop leaves early with `break`, `return` or
- * a throw, or the owning scope closes first, in which case a pull that waits is interrupted and
- * rejects with a `DOMException` named `AbortError`. Closing it runs the stream's finalizers, which stop a
- * streamed query or kill a live one.
+ * a throw, or the owning scope closes first. In that case a waiting or resumed pull rejects with
+ * an `AbortError` unless it has a more specific failure. Interruption says nothing about delivery
+ * of the original request. Closing runs the stream's finalizers, which stop a streamed query or
+ * kill a live one.
  *
  * Each pull settles as a call of the facade does (`run.ts`): a typed failure rejects with the
  * same instance, an abort with the signal's reason. A `timeout` bounds the whole loop, from its
@@ -20,7 +21,6 @@ import * as Effect from "effect/Effect";
 import * as Pull from "effect/Pull";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { SurrealConnectionUnavailableError } from "surrealdb";
 import type { CallOptions, Fallible, Runner } from "./run.ts";
 
 /**
@@ -33,17 +33,22 @@ export interface SurrealIterable<out A, out E> extends AsyncIterable<A>, Fallibl
 interface Open<A, E> {
     readonly scope: Scope.Closeable;
     readonly pull: Effect.Effect<Arr.NonEmptyReadonlyArray<A> | undefined, E>;
-    readonly deadline: number | undefined;
+    readonly deadline: Deadline | undefined;
 }
 
-/** When a loop must end, by the runtime's clock. A timeout that is not a duration is a defect. */
-const deadlineOf = (timeout: CallOptions["timeout"]): Effect.Effect<number | undefined> =>
+/** A buffered row only needs a clock read, without starting a fiber for each row. */
+interface Deadline {
+    readonly clock: Clock.Clock;
+    readonly at: number;
+}
+
+const deadlineOf = (timeout: CallOptions["timeout"]): Effect.Effect<Deadline | undefined> =>
     timeout === undefined
         ? Effect.succeed(undefined)
-        : Effect.flatMap(
-              Effect.sync(() => Duration.toMillis(timeout)),
-              (millis) => Effect.map(Clock.currentTimeMillis, (now) => now + millis),
-          );
+        : Effect.map(Clock.Clock, (clock) => ({
+              clock,
+              at: clock.currentTimeMillisUnsafe() + Duration.toMillis(timeout),
+          }));
 
 /** The iterable of a stream that needs `R`, run by `runner`, inside `runner`'s scope. */
 export const iterate = <A, E>(
@@ -107,20 +112,6 @@ export class Loop<A, E> implements AsyncIterator<A> {
     #next(): Promise<IteratorResult<A, undefined>> {
         if (this.#done) return Promise.resolve(finished);
         const open = this.#open;
-        // A paused consumer may resume after the owner has disposed the runtime. Check
-        // before serving a buffered row, reading the clock or issuing another pull.
-        if (open !== undefined) {
-            if (this.runner.shared.closing)
-                return this.#fail(new SurrealConnectionUnavailableError({ reason: "closed" }));
-            if (this.options?.signal?.aborted) return this.#fail(this.options.signal.reason);
-            if (open.scope.state._tag === "Closed")
-                return this.#fail(new DOMException("The call was interrupted.", "AbortError"));
-        }
-        if (this.#index < this.#buffer.length) {
-            const value = this.#buffer[this.#index] as A; // type assertion: the index was checked against the length on the line above
-            this.#index += 1;
-            return Promise.resolve({ done: false, value });
-        }
         if (open === undefined) {
             // The stream is opened under the call's own `requestTimeout`, which its requests
             // read as they are sent: the limit of an operation streamed, as of one awaited.
@@ -141,17 +132,32 @@ export class Loop<A, E> implements AsyncIterator<A> {
                 },
             );
         }
-        return this.#remaining(open)
-            .then((timeout) => this.runner.run(open.pull, this.#callOptions(timeout)))
-            .then(
-                (chunk) => {
-                    if (chunk === undefined) return this.#end().then(() => finished);
-                    this.#buffer = chunk;
-                    this.#index = 0;
-                    return this.#next();
-                },
-                (reason: unknown) => this.#fail(reason),
-            );
+        // A loop already open may have delivered rows. A local interruption cannot say
+        // whether the request was sent. Preserve a transport's own failure below.
+        if (this.options?.signal?.aborted) return this.#fail(this.options.signal.reason);
+        if (this.runner.shared.closing || open.scope.state._tag === "Closed")
+            return this.#fail(new DOMException("The call was interrupted.", "AbortError"));
+        const { deadline } = open;
+        const remaining =
+            deadline === undefined
+                ? undefined
+                : deadline.at - deadline.clock.currentTimeMillisUnsafe();
+        if (remaining !== undefined && remaining <= 0)
+            return this.#fail(new DOMException("The call timed out.", "TimeoutError"));
+        if (this.#index < this.#buffer.length) {
+            const value = this.#buffer[this.#index] as A; // type assertion: the index was checked against the length on the line above
+            this.#index += 1;
+            return Promise.resolve({ done: false, value });
+        }
+        return this.runner.run(open.pull, this.#callOptions(remaining)).then(
+            (chunk) => {
+                if (chunk === undefined) return this.#end().then(() => finished);
+                this.#buffer = chunk;
+                this.#index = 0;
+                return this.#next();
+            },
+            (reason: unknown) => this.#fail(reason),
+        );
     }
 
     #fail(reason: unknown): Promise<IteratorReturnResult<undefined>> {
@@ -182,14 +188,6 @@ export class Loop<A, E> implements AsyncIterator<A> {
                 deadline,
             };
         });
-    }
-
-    #remaining(open: Open<A, E>): Promise<number | undefined> {
-        const deadline = open.deadline;
-        if (deadline === undefined) return Promise.resolve(undefined);
-        return this.runner
-            .settle(Clock.currentTimeMillis)
-            .then((now) => Math.max(0, deadline - now));
     }
 
     #callOptions(timeout: number | undefined): CallOptions {
