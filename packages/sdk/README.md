@@ -138,6 +138,12 @@ const one = yield* db.create(new RecordId("person", "ada"), {
 
 Native `run` is available on a client or session. To call a function inside an interactive transaction, send a bound query such as ``tx.query(surql`RETURN fn::write(${value})`)`` on the handle. The function then participates in the transaction. The server's native function operation cannot guarantee that on the tested releases.
 
+### Statement execution and transaction ownership
+
+Inside an Effect returned by a typed statement's `bind` or `decode`, read `yield* statementTarget` to distinguish `"session"` from `"transaction"`. A transaction result is provisional until the opener commits. The observation is `"unknown"` outside the hook. Plain protocol-v1 producers keep the same arguments.
+
+A library can use `yield* inTransactionScope` to decline a nested transaction. This reports the surrounding Effect context. A session call made there still targets the session. Neither observation grants a lease or decides whether a write committed. Pass the transaction handle explicitly to join its work and leave retries and finalization with the opener.
+
 ### Table names and compound record keys
 
 For a table definition, use `escapeIdent` in the identifier position. For example, ``db.query(`DEFINE TABLE ${escapeIdent("entry:archive")}`)`` defines one table named `entry:archive`. Continue to bind data values. A bound `Table` is a value and the server refuses it here. A bound string works on the tested 3.x and 4.x servers, while 2.x requires the identifier.

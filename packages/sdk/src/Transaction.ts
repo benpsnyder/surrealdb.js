@@ -451,6 +451,17 @@ const TransactionService = Context.Service<Transaction<RegionBound>, Leases>(
 );
 
 /**
+ * Whether this Effect runs with the SDK context of an interactive transaction body.
+ * A library can use this to refuse opening a second transaction. A captured context
+ * can still contain a revoked lease. Only a call on the handle can check admission.
+ * This observation supplies no transaction, session or right to issue a call.
+ */
+export const inTransactionScope: Effect.Effect<boolean> = Effect.map(
+    Effect.serviceOption(TransactionService),
+    (held) => Option.isSome(held) && issued.has(held.value),
+);
+
+/**
  * Where the calls of one transaction go: its client's transport, its session, the transaction,
  * and its check. It is a `Route` of `Route.ts` whose transaction is known, so the handle is the
  * session's own calls (`queryable`) on it, and a transaction's calls are sent the one way every

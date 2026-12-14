@@ -37,8 +37,9 @@ import {
 } from "../../../../sdk/src/errors.ts";
 import { handleOf } from "../../../../sdk/src/parts.ts";
 import { queryable } from "../../../../sdk/src/Query.ts";
-import { err, statement, ok as worked } from "../../../../sdk/src/Statement.ts";
+import { err, statement, statementTarget, ok as worked } from "../../../../sdk/src/Statement.ts";
 import {
+    inTransactionScope,
     type Transaction,
     type TransactionHandle,
     withTransactionOn,
@@ -94,6 +95,75 @@ describe("decision 12: withTransaction commits on success and cancels otherwise"
             transaction: sealedTransaction("tx-1"),
         });
         expect(transport.calls[0]?.session).toBe(session);
+    });
+
+    test("an SDK transaction scope is observable but cannot be supplied by an unrelated service", async () => {
+        const { withTransaction, run } = setup();
+        expect(await Effect.runPromise(inTransactionScope)).toBe(false);
+        const unrelated = Context.Service<never, readonly object[]>("surrealdb/Transaction");
+        expect(
+            await Effect.runPromise(Effect.provideService(unrelated)([{}])(inTransactionScope)),
+        ).toBe(false);
+        const answer = await run(
+            withTransaction(() =>
+                Effect.all([
+                    inTransactionScope,
+                    withTransaction(() => inTransactionScope),
+                    inTransactionScope,
+                ]),
+            ),
+        );
+        expect(successOf(answer)).toEqual([true, true, true]);
+        expect(await Effect.runPromise(inTransactionScope)).toBe(false);
+    });
+
+    test("statement hooks observe the executing route, including a session nested in a transaction", async () => {
+        const { transport, withTransaction, run } = setup();
+        const session = queryable<never>({
+            transport: transport.shape,
+            session: undefined,
+            transaction: undefined,
+            admit: Effect.void,
+        });
+        const hooks = statement({
+            text: "RETURN 1",
+            bind: () => Effect.map(statementTarget, (target) => ({ target })),
+            decode: () => statementTarget,
+            classify: false,
+        });
+        const nested = statement({
+            text: "RETURN 1",
+            bind: () => worked({}),
+            decode: () =>
+                Effect.gen(function* () {
+                    const before = yield* statementTarget;
+                    const other = yield* session.execute(hooks);
+                    return [before, other, yield* statementTarget];
+                }),
+            classify: false,
+        });
+        const exit = await run(
+            withTransaction((tx) =>
+                Effect.gen(function* () {
+                    const outside = yield* statementTarget;
+                    const inside = yield* tx.execute(hooks);
+                    const result = yield* tx.execute(nested);
+                    return { outside, inside, result, after: yield* statementTarget };
+                }),
+            ),
+        );
+        expect(successOf(exit)).toEqual({
+            outside: "unknown",
+            inside: "transaction",
+            result: ["transaction", "session", "transaction"],
+            after: "unknown",
+        });
+        expect(transport.calls.map((c) => c.params[1])).toEqual([
+            { target: "transaction" },
+            {},
+            { target: "session" },
+        ]);
+        expect(await Effect.runPromise(statementTarget)).toBe("unknown");
     });
 
     test("a body that fails is cancelled, not committed, and its failure is the answer", async () => {

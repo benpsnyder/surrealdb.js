@@ -9,9 +9,11 @@ import {
     type Capability,
     type Connection,
     err,
+    inTransactionScope,
     ok,
     type ServerFailure,
     statement,
+    statementTarget,
 } from "surrealdb";
 
 declare const db: Connection;
@@ -157,3 +159,16 @@ export const unknownHook = statement({
 
 // @ts-expect-error a statement of another version of the protocol is not this one
 export const otherVersion = db.execute({ ...personName, "~surrealdb/statement": 2 }, "ada");
+
+/** Hook observations cannot supply a handle, a transaction lease or proof of a commit. */
+export const targetShape: Types.Equals<
+    typeof statementTarget,
+    Effect.Effect<"session" | "transaction" | "unknown">
+> = true;
+// @ts-expect-error a session call can also run inside a transaction body
+export const guaranteedTransaction: Effect.Effect<"transaction"> = statementTarget;
+
+export const scopeShape: Types.Equals<typeof inTransactionScope, Effect.Effect<boolean>> = true;
+// @ts-expect-error seeing the context cannot provide an execution handle
+export const observationIsNotAnExecutor: Effect.Effect<Pick<Connection, "execute">> =
+    inTransactionScope;
