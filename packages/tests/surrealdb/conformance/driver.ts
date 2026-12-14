@@ -717,13 +717,14 @@ const ops: { readonly [Op in OpName]: (args: Args) => Effect.Effect<Json, Failur
     run: (args) =>
         Effect.gen(function* () {
             const name = yield* textArg(args, "name");
-            if (args.version !== undefined && args.version !== null)
-                return yield* Effect.fail(unsupported("versioned function call"));
+            const session = yield* sessionOnly("run", args);
             const fnArgs = yield* fromJson(args.args ?? []);
-            const list = Array.isArray(fnArgs) ? fnArgs : [];
-            return yield* onTarget(args, (target) =>
-                Effect.flatMap(target.run(name, list), toJson),
-            );
+            if (!Array.isArray(fnArgs))
+                return yield* Effect.fail(malformed("run args must be an array"));
+            if (args.version === undefined || args.version === null)
+                return yield* Effect.flatMap(session.run(name, fnArgs), toJson);
+            const functionVersion = yield* textArg(args, "version");
+            return yield* Effect.flatMap(session.run(name, fnArgs, { functionVersion }), toJson);
         }),
     live: (args) =>
         Effect.gen(function* () {

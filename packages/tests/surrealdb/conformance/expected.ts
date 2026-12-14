@@ -3,10 +3,6 @@
  * that owes the fix. `run.ts` reads this list: a failure that is not here fails the gate, and so
  * does a scenario here that passes, so the list says what is true and nothing stays on it after
  * its feature is built.
- *
- * The protocol pin d9cd1f1 keeps the 0.15.0 scenarios, including the plain CBOR check for
- * sized numbers on 4.x. Only the server launcher changed. The same remaining failure applies over
- * WebSocket and HTTP on 3.3.5, 4.0.2 and the nightly build.
  */
 
 export type ConformanceTransport = "ws" | "http";
@@ -25,18 +21,7 @@ export interface ExpectedFailure {
     readonly message: string;
 }
 
-const both = ["ws", "http"] as const;
-
-/** The scenarios the 3.0 driver is known to fail, by name. */
-export const expectedFailures = {
-    "deny-rpc-run-is-not-bypassed": {
-        transports: both,
-        reason: "run() is sent as a query of the function, not as the run method",
-        owed: "the 2.x conformance job's list",
-        step: 1,
-        op: "run",
-        message: "expected an error, got 3",
-    },
-} as const satisfies { readonly [name: string]: ExpectedFailure };
+/** All applicable scenarios must pass. Keep the typed ledger for any reviewed exceptions. */
+export const expectedFailures = {} as const satisfies { readonly [name: string]: ExpectedFailure };
 
 export type ExpectedScenario = keyof typeof expectedFailures;

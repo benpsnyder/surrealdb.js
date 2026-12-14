@@ -695,6 +695,12 @@ jobs:
           bun run build:node
           bun run build:wasm
 
+      # The JavaScript guard exercises invalid calls directly. The TypeScript suite
+      # matches only .test.ts, so run this file once against the built package.
+      - name: Check untyped transaction calls
+        if: matrix.set == 'unit'
+        run: node --test packages/tests/surrealdb/unit/client/run-transaction.test.mjs
+
       - name: Run the suites under Node
         run: bun run v3:runtime:node:suites ${{ matrix.set }}
 
