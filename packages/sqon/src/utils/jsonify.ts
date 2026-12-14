@@ -1,3 +1,4 @@
+import { checkFloat } from "../value/float.ts";
 import type {
     BigDecimal,
     DateTime,
@@ -21,7 +22,6 @@ import type {
     U64,
     Uuid,
 } from "../value/index.ts";
-
 import { Value } from "../value/value.ts";
 
 export type Jsonify<T> = T extends U64
@@ -74,6 +74,7 @@ type JsonifyValue<T> = T extends
 export function jsonify<T>(input: T): Jsonify<T> {
     if (typeof input === "object") {
         if (input === null) return null as Jsonify<T>;
+        checkFloat(input);
 
         if (input instanceof Date || input instanceof Value) {
             return input.toJSON() as Jsonify<T>;

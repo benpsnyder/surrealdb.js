@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import {
     Decimal,
+    deliveryOf,
     F16,
     F32,
     Float,
@@ -71,6 +72,24 @@ for (const transport of transports) {
             expect(literal instanceof Float && literal.value).toBe(3);
             expect(fraction).toBe(1.25);
         }
+    });
+
+    test(`copied Float markers are refused unsent over ${transport}`, async () => {
+        const original = new Float(2);
+        await over(
+            client(transport, 1),
+            Effect.gen(function* () {
+                const db = yield* Surreal;
+                for (const n of [{ ...original }, Object.assign({}, original)]) {
+                    const exit = yield* Effect.exit(db.query("RETURN $n", { bindings: { n } }));
+                    const error = Exit.findErrorOption(exit);
+                    expect(error._tag === "Some" ? error.value : undefined).toBeInstanceOf(
+                        SurrealEncodeError,
+                    );
+                    if (error._tag === "Some") expect(deliveryOf(error.value)).toBe("never-sent");
+                }
+            }),
+        );
     });
 
     describe(`cbor.2, over ${transport}`, () => {

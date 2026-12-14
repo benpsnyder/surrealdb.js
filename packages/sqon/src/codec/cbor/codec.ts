@@ -40,7 +40,7 @@ import {
 } from "../../utils/symbols.ts";
 import type { DateTimeTuple } from "../../value/datetime.ts";
 import { FileRef } from "../../value/file.ts";
-import { readFloat } from "../../value/float.ts";
+import { floatValue, readFloat } from "../../value/float.ts";
 import {
     BigDecimal,
     DateTime,
@@ -256,7 +256,7 @@ export class CborCodec implements ValueCodec<Uint8Array> {
 
     constructor(options: CborCodecOptions) {
         this.#options = options;
-        if (options.preserveIntegralFloats) {
+        if (options.preserveIntegralFloats === true) {
             this.#float = (value) => readFloat(value, options.valueDecodeVisitor);
         }
     }
@@ -313,7 +313,7 @@ export class CborCodec implements ValueCodec<Uint8Array> {
 
         // An integer to JavaScript, but a float to SurrealDB
         if (Object.is(value, -0)) return encodeFloat(-0);
-        if (value instanceof Float) return encodeFloat(value.value);
+        if (value instanceof Float) return encodeFloat(floatValue(value));
 
         if (
             typeof value === "number" &&

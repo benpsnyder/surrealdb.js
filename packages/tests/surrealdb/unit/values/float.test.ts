@@ -37,6 +37,65 @@ describe("a float of integral value", () => {
         expect(new Float(NaN).equals(new Float(NaN))).toBe(true);
     });
 
+    test("spread and assigned markers never stand in for a Float", () => {
+        const original = new Float(2);
+        class Celsius extends Float {}
+        expect(original).not.toBeInstanceOf(Celsius);
+        expect(new Celsius(2)).toBeInstanceOf(Celsius);
+        expect(new Celsius(2)).toBeInstanceOf(Float);
+        const shaped = new ShapedCodec({ blockThreshold: 1 });
+        for (const copy of [{ ...original }, Object.assign({}, original)]) {
+            expect(copy).not.toBeInstanceOf(Float);
+            expect(() => jsonify(copy)).toThrow(InvalidNumberError);
+            expect(() => toSurqlString(copy)).toThrow(InvalidNumberError);
+            for (const codec of [new CborCodec({}), new CborCodec({ version: 2 }), shaped]) {
+                expect(() => codec.encode({ n: copy })).toThrow(WireValueError);
+            }
+            const rows = Array.from({ length: 64 }, (_, i) => ({
+                repeatedColumnLongEnoughForABlock: i,
+                measurement: copy,
+            }));
+            expect(() => shaped.encode(rows)).toThrow(WireValueError);
+        }
+    });
+
+    test("derived values use the same number in text, CBOR, row and columnar writers", () => {
+        class Converted extends Float {
+            override valueOf() {
+                return 7;
+            }
+            override toString() {
+                return "9";
+            }
+        }
+        const n = new Converted(2);
+        expect(toSurqlString(n)).toBe("2f");
+        const codec = new ShapedCodec({ preserveIntegralFloats: true });
+        const encode = (value: unknown) => codec.encode(value);
+        expect(exact(codec.decode<unknown>(encode(n)))).toBe(2);
+        const rows = Array.from({ length: 64 }, () => ({ aRepeatedNameLongEnoughForBlocks: n }));
+        const block = instance(codec.decode<unknown>(encode(rows)), ShapedBlock);
+        expect(block.contents).toEqual(writeBlock(defined(deriveShape(rows)), rows, encode));
+        const [first] = codec.rows(block, new BlockReader());
+        expect(exact(field(first, "aRepeatedNameLongEnoughForBlocks"))).toBe(2);
+    });
+
+    test("only true opts JavaScript callers into preserving integral floats", () => {
+        for (const option of ["false", 1]) {
+            const options = Object.fromEntries([["preserveIntegralFloats", option]]);
+            const codec = new ShapedCodec(options);
+            const n = new Float(2);
+            expect(codec.decode<unknown>(codec.encode(n))).toBe(2);
+            const rows = Array.from({ length: 64 }, (_, i) => ({
+                aRepeatedNameLongEnoughForBlocks: n,
+                mixed: i % 2 === 0 ? n : "other",
+            }));
+            const block = instance(codec.decode<unknown>(codec.encode(rows)), ShapedBlock);
+            const [first] = codec.rows(block, new BlockReader());
+            expect(first).toEqual({ aRepeatedNameLongEnoughForBlocks: 2, mixed: 2 });
+        }
+    });
+
     for (const version of [1, 2] as const) {
         const codec = new CborCodec({ version, preserveIntegralFloats: true });
         const ordinary = new CborCodec({ version });
