@@ -132,7 +132,7 @@ jobs:
     strategy:
       matrix:
         # 5.9 is the floor of the 3.0 declarations (decision 7).
-        typescript: [preferred, "~7.0.0", "~6.0.0", "~5.9.0"]
+        typescript: [preferred, "7.1.1-rc", "~7.0.0", "~6.0.0", "~5.9.0"]
     steps:
       - name: Install Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
