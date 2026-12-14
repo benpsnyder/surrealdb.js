@@ -1324,7 +1324,7 @@ describe("decision 33: the handle is revoked when the body ends (transaction-rev
             Effect.map(Effect.context<Transaction<Region>>(), (context) => {
                 pending = Effect.provideContext(tx.execute(action), context);
             });
-        await run(withTransaction(prepare));
+        await run(withTransaction((tx) => prepare(tx)));
         expect(failureOf(await Effect.runPromiseExit(pending ?? Effect.void))).toEqual(ended);
         expect(bindings).toBe(0);
         expect(transport.calls).toHaveLength(0);
