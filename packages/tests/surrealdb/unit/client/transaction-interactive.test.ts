@@ -40,6 +40,7 @@ import { queryable } from "../../../../sdk/src/Query.ts";
 import { err, statement, statementTarget, ok as worked } from "../../../../sdk/src/Statement.ts";
 import {
     inTransactionScope,
+    isTransactionHandle,
     type Transaction,
     type TransactionHandle,
     withTransactionOn,
@@ -95,6 +96,46 @@ describe("decision 12: withTransaction commits on success and cancels otherwise"
             transaction: sealedTransaction("tx-1"),
         });
         expect(transport.calls[0]?.session).toBe(session);
+    });
+
+    test("only the original Effect transaction handle is recognized, including a retrying handle", async () => {
+        const { withTransaction, run, transport } = setup();
+        const session = queryable<never>({
+            transport: transport.shape,
+            session: undefined,
+            transaction: undefined,
+            admit: Effect.void,
+        });
+        let reads = 0;
+        const lookalike = {
+            get execute() {
+                reads++;
+                return session.execute;
+            },
+        };
+        for (const value of [null, undefined, session, lookalike])
+            expect(isTransactionHandle(value)).toBe(false);
+        expect(reads).toBe(0);
+        for (const options of [{}, { retryConflicts: Schedule.recurs(1) }]) {
+            let saved: unknown;
+            const answer = await run(
+                withTransaction(
+                    (tx) =>
+                        Effect.sync(() => {
+                            saved = tx;
+                            return [
+                                isTransactionHandle(tx),
+                                isTransactionHandle({ ...tx }),
+                                isTransactionHandle({ execute: tx.execute }),
+                            ];
+                        }),
+                    options,
+                ),
+            );
+            expect(successOf(answer)).toEqual([true, false, false]);
+            expect(isTransactionHandle(saved)).toBe(true);
+        }
+        expect(transport.calls).toHaveLength(0);
     });
 
     test("an SDK transaction scope is observable but cannot be supplied by an unrelated service", async () => {
@@ -1264,6 +1305,29 @@ describe("decision 33: the handle is revoked when the body ends (transaction-rev
             failureOf(await Effect.runPromise(Effect.exit(leaked ?? Effect.void))),
         ).toStrictEqual(ended);
         expect(transport.calls).toHaveLength(sentBefore);
+    });
+
+    test("an ended transaction refuses a statement before invoking its binding hook", async () => {
+        const { transport, withTransaction, run } = setup();
+        let bindings = 0;
+        const action = statement({
+            text: "RETURN 1",
+            bind: () => {
+                bindings++;
+                return worked({});
+            },
+            decode: () => worked(1),
+            classify: false,
+        });
+        let pending: Effect.Effect<unknown, unknown> | undefined;
+        const prepare = <Region>(tx: TransactionHandle<Region>) =>
+            Effect.map(Effect.context<Transaction<Region>>(), (context) => {
+                pending = Effect.provideContext(tx.execute(action), context);
+            });
+        await run(withTransaction(prepare));
+        expect(failureOf(await Effect.runPromiseExit(pending ?? Effect.void))).toEqual(ended);
+        expect(bindings).toBe(0);
+        expect(transport.calls).toHaveLength(0);
     });
 
     test("a call from a finalizer registered in an outer scope fails and sends nothing", async () => {

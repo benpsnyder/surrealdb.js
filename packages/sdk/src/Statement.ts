@@ -253,6 +253,9 @@ export type ExecuteBodyFailure = CallFailure | HookFailure | Classified;
  */
 export const executeBody = (route: Route) =>
     operation("execute")(function* (statement: AnyStatement, ...args: ReadonlyArray<unknown>) {
+        // A binding can do work. Refuse an expired transaction before invoking it.
+        // The normal admission at send still checks the lease after binding.
+        if (route.transaction !== undefined) yield* route.admit;
         const bindings = yield* worked(statement.bind(...args), route);
         const text = yield* render(statement.text, bindings);
         const classify = statement.classify;

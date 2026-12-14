@@ -142,7 +142,7 @@ Native `run` is available on a client or session. To call a function inside an i
 
 Inside an Effect returned by a typed statement's `bind` or `decode`, read `yield* statementTarget` to distinguish `"session"` from `"transaction"`. A transaction result is provisional until the opener commits. The observation is `"unknown"` outside the hook. Plain protocol-v1 producers keep the same arguments.
 
-A library can use `yield* inTransactionScope` to decline a nested transaction. This reports the surrounding Effect context. A session call made there still targets the session. Neither observation grants a lease or decides whether a write committed. Pass the transaction handle explicitly to join its work and leave retries and finalization with the opener.
+A library can use `yield* inTransactionScope` to decline a nested transaction. This reports the surrounding Effect context. A session call made there still targets the session. Neither observation grants a lease or decides whether a write committed. Pass the transaction handle explicitly to join its work and leave retries and finalization with the opener. An adapter can use `isTransactionHandle(value)` to reject a session or a copied method before dispatch. It recognizes only the original Effect handle issued by this SDK instance. A retained handle still has to pass its lease check at execution.
 
 ### Table names and compound record keys
 

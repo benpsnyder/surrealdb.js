@@ -148,7 +148,7 @@ export {
 } from "./Surreal.ts";
 export * from "./Trace.ts";
 export type * from "./Transaction.ts";
-export { inTransactionScope } from "./Transaction.ts";
+export { inTransactionScope, isTransactionHandle } from "./Transaction.ts";
 export type {
     ExportFailure,
     ExportOptions,

@@ -10,6 +10,7 @@ import {
     type Connection,
     err,
     inTransactionScope,
+    isTransactionHandle,
     ok,
     type ServerFailure,
     statement,
@@ -172,3 +173,9 @@ export const scopeShape: Types.Equals<typeof inTransactionScope, Effect.Effect<b
 // @ts-expect-error seeing the context cannot provide an execution handle
 export const observationIsNotAnExecutor: Effect.Effect<Pick<Connection, "execute">> =
     inTransactionScope;
+
+declare const candidate: unknown;
+if (isTransactionHandle(candidate)) {
+    // @ts-expect-error a runtime identity check cannot supply a transaction region
+    candidate.execute(personName, "ada");
+}
