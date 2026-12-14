@@ -192,7 +192,7 @@ export interface Session extends Queryable {
         <const O extends RunOptions = RunOptions>(
             name: string,
             args: ReadonlyArray<unknown> | undefined,
-            options: WithoutDecoder &
+            options?: WithoutDecoder &
                 RunFields &
                 O &
                 NoIndexSignature<O> &

@@ -2,12 +2,13 @@
 import type { Effect, Schema, Types } from "effect";
 import type {
     CallFailure,
+    RunOptions,
     Session,
     SurrealDecodeError,
     SurrealUnsupportedFeatureError,
     TransactionHandle,
 } from "surrealdb";
-import type { Failures, PromiseQueryable, PromiseSession } from "surrealdb/promise";
+import type { CallOptions, Failures, PromiseQueryable, PromiseSession } from "surrealdb/promise";
 
 interface Lookup {
     readonly lookup: unique symbol;
@@ -19,11 +20,30 @@ declare const missing: PromiseSession<never>;
 declare const tx: TransactionHandle<never>;
 declare const promiseTx: PromiseQueryable<Lookup>;
 
+const forward = (name: string, args: readonly unknown[], options?: RunOptions) =>
+    session.run(name, args, options);
+const forwardPromise = (
+    name: string,
+    args: readonly unknown[],
+    options?: RunOptions & CallOptions,
+) => provided.run(name, args, options);
 const typed = session.run("fn::lookup", [], { decoder });
 const promise = provided.run("fn::lookup", [], { decoder });
 const model = provided.run("ml::model", [1], { decoder, functionVersion: "1.0.0" });
 type Assert<T extends true> = T;
 export type NativeRun = [
+    Assert<
+        Types.Equals<
+            Effect.Error<ReturnType<typeof forward>>,
+            CallFailure | SurrealUnsupportedFeatureError
+        >
+    >,
+    Assert<
+        Types.Equals<
+            Failures<ReturnType<typeof forwardPromise>>,
+            CallFailure | SurrealUnsupportedFeatureError
+        >
+    >,
     Assert<Types.Equals<Effect.Success<typeof typed>, number>>,
     Assert<Types.Equals<Effect.Error<typeof typed>, CallFailure | SurrealDecodeError>>,
     Assert<Types.Equals<Effect.Services<typeof typed>, Lookup>>,

@@ -476,7 +476,7 @@ export interface PromiseSession<S> extends PromiseQueryable<S> {
         <const O extends RunOptions & CallOptions = RunOptions & CallOptions>(
             name: string,
             args: ReadonlyArray<unknown> | undefined,
-            options: WithoutDecoder & Exact<O, RunOptions>,
+            options?: WithoutDecoder & Exact<O, RunOptions>,
         ): SurrealPromise<unknown, CallFailure | SurrealUnsupportedFeatureError>;
     };
     /**
