@@ -328,7 +328,7 @@ file	334	packages/tests/surrealdb/unit/transport/routing.test.ts	1d15ce5c84a354e
 file	335	packages/tests/surrealdb/unit/transport/rpc-span.test.ts	8fc16a6d8ec387472752b622788ba0b5916e4459772a075ac12c01a028876cb9
 file	336	packages/tests/surrealdb/unit/transport/server-error-cause.test.ts	4a8680ce96e0a2b47dda7ecd872cba38b189efec2d850c68654f3a1c2878a90f
 file	337	packages/tests/surrealdb/unit/transport/server-error.test.ts	bdb8d17a0645da07ad9a5f03068847e1944af19945484b3592ce12d9eb03d191
-file	338	packages/tests/surrealdb/unit/transport/server.integration.ts	3b672d04bdb6597ff86a006ddc8d3c58625701224c3281bf371f05b6a2300b36
+file	338	packages/tests/surrealdb/unit/transport/server.integration.ts	ae99c41e389e1fc4ea5d7ef07e4384e2667b9bce845a6db9dd80f13af9c9de73
 file	339	packages/tests/surrealdb/unit/transport/websocket.test.ts	5b2f8d26c6c28ecb5e8e6fd414b61e9d490d38a665aa196889269e07e39a5c2b
 file	340	packages/tests/surrealdb/unit/values/cbor/cbor.test.ts	6070c71bbae5515a55cbace5e7a177c2b4044593538e5df885e1d33c455dcfa9
 file	341	packages/tests/surrealdb/unit/values/datetime-text.test.ts	b86495e11d88c698c1459167f85649160ab8b00fe3684ecb983ce16d572670e5
@@ -729,7 +729,7 @@ proof	["export","StandardSchemaV1",""]	runtime	original	39	a2a7fd3262aa18baf2bd4
 proof	["export","StandardSchemaV1",""]	type	original	25	0ee87674bc82fa681738864642ca394873945d44d3ebc9a3ce0e435c80988ac2	25	189	189:87:14	TS2322
 proof	["export","Session",""]	type	original	30	1d7b3fcf196459d6296dd3e5d3e092e8db7d5f218493eab73c5e71394d0279bb	30	189	189:95:14	TS2322
 proof	["export","QueryResponseKind",""]	type	original	25	fb01b006ffa125ddc9110fc0af2b883a6585a96b4670371ad557af7ba54cb47b	25	185	185:120:14	TS2322
-proof	["export","ConnectionStatus",""]	runtime	original	62	76daf036cbf86cd2132a674228eda42299e6d64c1db0203b0e0e391236911273	62	338	338:889:30	the protocols of 2.2.2 against a server > websocket: a dropped server is reconnected, through reconnecting back to connected
+proof	["export","ConnectionStatus",""]	runtime	original	62	76daf036cbf86cd2132a674228eda42299e6d64c1db0203b0e0e391236911273	62	338	338:890:30	the protocols of 2.2.2 against a server > websocket: a dropped server is reconnected, through reconnecting back to connected
 proof	["export","ConnectionStatus",""]	type	original	61	2ec0fdab99e925a1d4b5b1b66d45315ba69ac4ea71ff93b26bb4ae027e92e167	61	185	185:152:14	TS2322
 proof	["export","DataStream",""]	type	original	20	8c805b32297ae326d9a9a7a5043e5aa9e3cb443a28cff0c464b2dc0d4929f594	20	168	168:26:12	TS2344
 proof	["export","TransferProgress",""]	runtime	original	48	5a4817218cdd469224f2096626ba85d1af1050a399ffa5d85e22291b97151790	48	322	322:139:31	import progress > a stream is counted as it is uploaded, with no total
@@ -1171,8 +1171,8 @@ proof	["test","packages/tests/surrealdb/integration/escape.test.ts",""]	runtime	
 proof	["test","packages/tests/surrealdb/integration/export.test.ts",""]	runtime	original	36	ea7069376450772c407507de5aa9859594a74692ed831e47434fdd4391ede790	36	157	157:220:38	export over ws > filter tables
 proof	["test","packages/tests/surrealdb/integration/import.test.ts",""]	runtime	original	36	3e4fd4923304c0e3ca4a6b68002e62b649a29118890ba3458176138086f9648b	36	157	157:136:43	import over http > reports the progress of its upload
 proof	["test","packages/tests/surrealdb/integration/integrity.test.ts",""]	runtime	original	25	6b5714a084e57a3bfd3e10af5925513d754646ac7c5541505d98c44fe54ea5f4	25	140	140:168:46	data integrity over ws > null and undefined: null is kept, and an absent value is absent
-proof	["test","packages/tests/surrealdb/integration/protocol/http.test.ts",""]	runtime	original	60	4c631d13d6081be1ad6c03d28e93b687bac97acbedb747eec74924e5ed97e029	60	338	338:825:37	the protocols of 2.2.2 against a server > http: ready, a query, and the status from connecting to closed
-proof	["test","packages/tests/surrealdb/integration/protocol/websocket.test.ts",""]	runtime	original	62	50ba2a019a8b03fcd6444add4a5c32222490278d535b2bcc929db5b703ca3d6c	62	338	338:825:37	the protocols of 2.2.2 against a server > websocket: ready, a query, and the status from connecting to closed
+proof	["test","packages/tests/surrealdb/integration/protocol/http.test.ts",""]	runtime	original	60	4c631d13d6081be1ad6c03d28e93b687bac97acbedb747eec74924e5ed97e029	60	338	338:826:37	the protocols of 2.2.2 against a server > http: ready, a query, and the status from connecting to closed
+proof	["test","packages/tests/surrealdb/integration/protocol/websocket.test.ts",""]	runtime	original	62	50ba2a019a8b03fcd6444add4a5c32222490278d535b2bcc929db5b703ca3d6c	62	338	338:826:37	the protocols of 2.2.2 against a server > websocket: ready, a query, and the status from connecting to closed
 proof	["test","packages/tests/surrealdb/integration/query/api-http.test.ts",""]	runtime	original	42	f4228ff4ad64ef0e079ab5661bd210ca3c4aec428fa0db809336a3b07c3eac4d	42	141	141:98:59	HTTP APIs work when guest and record queries are disabled
 proof	["test","packages/tests/surrealdb/integration/query/api.test.ts",""]	runtime	original	43	3af0f6eaa7af2d9d01e351cde3719ac6b81b0ac7334edda3a934a7d9f2c32a78	43	142	142:64:38	api over ws > global headers
 proof	["test","packages/tests/surrealdb/integration/query/create.test.ts",""]	runtime	original	25	e31544f61ada9b7704d53fe461af6f9c31e4faa256131df8549543bb6537fe97	25	143	143:24:36	create() over ws > single (record id)
@@ -1214,7 +1214,7 @@ proof	["test","packages/tests/surrealdb/unit/auth/request-credentials.test.ts","
 proof	["test","packages/tests/surrealdb/unit/cbor.test.ts",""]	runtime	original	1	89d37103c24d1a353dc76f84c3343e54e6f1d2df7f07370ab9ebe2851832fc73	1	340	340:37:30	cbor > encode basic types
 proof	["test","packages/tests/surrealdb/unit/cbor2.test.ts",""]	runtime	original	63	768b125575dd6306ffbd5fa032be161166fa1db90a682e4b112d0879a8da81a7	63	361	361:119:28	sized numbers > are sent widened over plain cbor
 proof	["test","packages/tests/surrealdb/unit/collect.test.ts",""]	runtime	original	38	793516fca5ded8c61c6f4584fdfc2828496ae3f19e29efa9457a45ec0b3e7df9	38	213	213:81:23	Query.collect() of a query which holds a transaction (2.x unit/collect.test.ts) > throws the error which made it fail, not the first one
-proof	["test","packages/tests/surrealdb/unit/connect.test.ts",""]	runtime	original	62	201ee3c3fe7e05d1b826a5bc4cd5f17c1bb65f9807cc05d82c79f126a329c4e5	62	338	338:917:75	a refused address > with no reconnect, connecting fails at once with one attempt
+proof	["test","packages/tests/surrealdb/unit/connect.test.ts",""]	runtime	original	62	201ee3c3fe7e05d1b826a5bc4cd5f17c1bb65f9807cc05d82c79f126a329c4e5	62	338	338:918:75	a refused address > with no reconnect, connecting fails at once with one attempt
 proof	["test","packages/tests/surrealdb/unit/errors/server-error.test.ts",""]	runtime	original	3	5f83bf5a6de0012cfe740ed6362505d5cc5eb1aa34db13ca7e55e0d41b543d27	3	262	262:315:52	parseRpcError (old format, kind derived from code) > code -32601 -> NotFound
 proof	["test","packages/tests/surrealdb/unit/health.test.ts",""]	runtime	original	46	4bfe071463ed39a2626e13620ace21dc3037ec45aee22338c019a9c1639ecd4d	46	326	326:115:91	the health check > over HTTP a server that is not healthy fails it with its status
 proof	["test","packages/tests/surrealdb/unit/import/import-failures.test.ts",""]	runtime	original	36	7e0b3d7106fa190a6a01cc143c584a16b96d399535bc012f124293bf6353ba58	36	321	321:201:32	import > keeps the first hundred failures and counts every one

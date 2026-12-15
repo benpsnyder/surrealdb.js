@@ -80,6 +80,13 @@ remaining 574 runtime and 255 type witnesses and carried them forward
 without repeating those executions. The header retains the alpha.10 audit
 revision.
 
+A subsequent change to the transport relay test (338) prompted four more
+runtime rechecks with local SurrealDB 4.0.2. The HTTP and WebSocket status,
+reconnection and refused-address checks each passed before and after
+restoration and detected their respective mutations. Each witness moved
+down one line. Across both passes we repeated 44 runtime and 67 type
+witnesses, leaving 570 runtime and 255 type witnesses carried forward.
+
 ## Reading the index
 
 The file uses literal tabs. The header gives the format version and historical audit revision. A `file` record gives a local number, a package-relative path and the SHA-256 of its bytes during measurement. Multiple versions of one file can appear when a proof was strengthened.

@@ -494,6 +494,10 @@ One row for each code rule of [`AGENTS.md`](../AGENTS.md), by the words it begin
   observes a GAP on a quiet table for scalar and fetched projections.
   It inspects the server registrations during cleanup. A caller still
   needs a current snapshot to repair the view.
+- **Late replies.** The [transport relay](../packages/tests/surrealdb/unit/transport/server.integration.ts)
+  holds the compensating request while a separate query completes. A
+  successful query cannot establish cleanup. The test waits for the
+  matching reply to kill, cancel or detach, then checks server state.
 - **Release measurements.** The delivery and codec comparisons check
   the built alpha.11 files by digest. The mapper comparison uses the
   published Kit rc.10 Git package against the historical rc.2 fixture.
