@@ -57,7 +57,7 @@ file	55	packages/sdk/src/internal/version.ts	ecf05369eb9921dc0bdf6bc09e77ebeecf0
 file	56	packages/sdk/src/promise/client.ts	40a60f1cb53f59cba7dbcdd7c760381c5a486867ef1293c72893f10dcbd0752a
 file	57	packages/sdk/src/promise/iterate.ts	839acd86fcb1a3ba4e5ed8270f49893b34006d7b020853783942c213899bdc3f
 file	58	packages/sdk/src/promise/run.ts	7269d1322c5e21d83d7699891f7a3c9cd6074a5a9abb25e3591f24bdeb7eb7cc
-file	59	packages/sdk/src/statements.ts	0feb5538495d45cc5cafefd045682c1aa514f1f667e4bd05f681f9df8d4dc4fe
+file	59	packages/sdk/src/statements.ts	5aa31b78aa12adc287cbbabc7410fcee792946285ed1872bc6ef3d249c1f34ee
 file	60	packages/sdk/src/transport/Http.ts	4aa3d0b0213950bcfd86c2c3037256378001b2519933c56eeef1431944c4de46
 file	61	packages/sdk/src/transport/Transport.ts	7c4928310076202d460dd4e2d1311880bcfe0e25621e82272a5082b40dbaca11
 file	62	packages/sdk/src/transport/WebSocket.ts	f3fa00e74c755a71677acd42ef514301c68c5b81e05e81fd79f46b6196cf2c2e
@@ -1266,7 +1266,7 @@ proof	["test","packages/tests/surrealdb/unit/utilities/escape.test.ts",""]	runti
 proof	["test","packages/tests/surrealdb/unit/utilities/expression.test.ts",""]	runtime	original	19	70e64eed232c39257db8214510b7f331c58dd9cd86ce957196cbd4a5daa26bcc	19	269	269:53:87	expression > or
 proof	["test","packages/tests/surrealdb/unit/utilities/jsonify.test.ts",""]	runtime	original	89	6b54865fd8ee1e7ba4172e71277930e9d0532946edc9aba9c5fc31491374c6d7	89	355	355:12:38	jsonify() > gives each value its JSON form, and drops a field that is NONE
 proof	["test","packages/tests/surrealdb/unit/utilities/merge-bindings.test.ts",""]	runtime	original	23	b145dd0cb14333e54ac43650ba194c91de5a26762fad782c452a2af3cf3b5742	23	225	225:17:48	mergeBindings > merges non-overlapping bindings
-proof	["test","packages/tests/surrealdb/unit/utilities/scan-statements.test.ts",""]	runtime	original	59	3eb74899ee5c4666a1989ce64ff5dbd7a3ee9ec1e4fb50ca594497aadf0c14f0	59	242	242:121:77	leadingKeywords, the cases of 2.2.2's scanStatements > only reads the keyword at the start of a statement
+proof	["test","packages/tests/surrealdb/unit/utilities/scan-statements.test.ts",""]	runtime	original	59	93c01ec3c8012857c92260ec5fe0623803c214a338aa88504d7551ed693f0a89	59	242	242:121:77	leadingKeywords, the cases of 2.2.2's scanStatements > only reads the keyword at the start of a statement
 proof	["test","packages/tests/surrealdb/unit/utilities/string-prefixes.test.ts",""]	runtime	original	24	47bd3ccb49e1e6fb9477d1608e98bc21670d813026f663c756203252dc69d2fa	24	247	247:14:45	string prefixes > s
 proof	["test","packages/tests/surrealdb/unit/utilities/tagged-template.test.ts",""]	runtime	original	16	3d723586685567cf8240f7cc5b9cd5388049308ccf4a24a4837118bc58ee987e	16	270	270:37:29	Tagged template > query with interpolation
 proof	["test","packages/tests/surrealdb/unit/utilities/tagged-template.test.ts",""]	type	original	16	33ceca2fed27ca282513a0d5c09259a6823fe6bcc3bdde32d3a6b49a67b3323f	16	182	182:20:1	TS2578

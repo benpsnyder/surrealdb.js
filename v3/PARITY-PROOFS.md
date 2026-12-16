@@ -106,6 +106,8 @@ distinct source changes. No expected diagnostic code or assertion
 location moved. The other 552 runtime and 306 type checks retain
 their previous evidence. The [transaction tests](TRACE.md) also check
 nested returns and read back committed state on a fresh connection.
+After adding expressions and projections, the one indexed scanner
+control failed again at its expected assertion and passed on restoration.
 
 ## Reading the index
 

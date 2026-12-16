@@ -38,6 +38,8 @@ describe("an escaping batch RETURN is refused before the first write", () => {
             await using db = await SurrealClient.connect(layer);
             for (const [queries, index] of [
                 [[first, branch, last], 1],
+                [[first, "1 + (IF true { RETURN 9 })", last], 1],
+                [[first, surql`math::abs((IF ${true} { RETURN 1 }))`, last], 1],
                 [[first, new BoundQuery(`${branch}; ${last}`)], 1],
                 [[`${first}; ${branch}`, last], 0],
                 [[first, surql`${new BoundQuery(branch)}`, last], 1],

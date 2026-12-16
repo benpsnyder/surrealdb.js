@@ -387,7 +387,10 @@ return before sending a batch to an older server. The error is
 `SurrealEncodeError` with the input index. A negotiated 4.x HTTP or
 WebSocket connection keeps the newer nested behavior. A transport
 without a known version uses the conservative check. This can reject a
-branch that would never execute. The existing rule for a top-level
+branch that would never execute. The check includes a branch in a
+calculation, function argument, projection or filter. Use a branch
+value in a `SELECT` even if the same expression worked on a literal
+input. The existing rule for a top-level
 `RETURN` before more work applies on every version.
 
 The SDK checks statement boundaries. It cannot establish the meaning

@@ -100,6 +100,23 @@ export const leadingKeywords = (source: string): ReadonlyArray<string> => scan(s
  */
 export const transactionKeywords = (source: string): ReadonlyArray<string> => scan(source, true);
 
+// Writes, stored bodies and inner bindings consume their own result.
+// Ordinary operands, call arguments and some SELECT projections and filters
+// propagate a block RETURN. Do not try to predict the query plan here.
+const localResults: ReadonlySet<string> = new Set([
+    "CREATE",
+    "DEFINE",
+    "DELETE",
+    "FUNCTION",
+    "INSERT",
+    "LET",
+    "RELATE",
+    "UPDATE",
+    "UPSERT",
+    "|", // closure parameters
+    "|...|", // closure body
+]);
+
 const scan = (source: string, batch: boolean): ReadonlyArray<string> => {
     const statements: Array<string> = [];
     let current: string | undefined;
@@ -110,8 +127,7 @@ const scan = (source: string, batch: boolean): ReadonlyArray<string> => {
     // Whether the last token is one of `valueKeywords` read as an operator or a clause.
     let afterOperator = false;
     let nameFollows = false;
-    // The first token of an enclosing statement determines whether a block
-    // can return from the batch. Skip stored bodies, calls and inner bindings.
+    // The stack contains only expressions whose result reaches the batch.
     const parents: Array<{ head: string; open: string; object: boolean }> = [];
     let possibleKey = false;
     let head: string | undefined;
@@ -124,10 +140,8 @@ const scan = (source: string, batch: boolean): ReadonlyArray<string> => {
         const colon = possibleKey && punctuation === ":" && parent?.open === "{";
         possibleKey = head === undefined && parent?.open === "{" && punctuation === undefined;
         if (keyword === "RETURN" && (head === undefined || branch)) pendingReturn = true;
-        if (
-            (punctuation === "{" || punctuation === "(" || punctuation === "[") &&
-            (head === undefined || head === "IF" || head === "FOR")
-        ) {
+        const local = head !== undefined && localResults.has(head);
+        if (!local && (punctuation === "{" || punctuation === "(" || punctuation === "[")) {
             parents.push({ head: head ?? "", open: punctuation, object: false });
             head = undefined;
         } else if (colon) {
@@ -135,15 +149,22 @@ const scan = (source: string, batch: boolean): ReadonlyArray<string> => {
             // value. A record ID in UPDATE person:return is not such a field.
             parent.object = true;
             head = undefined;
-        } else if (punctuation === "," && (parent?.open === "[" || parent?.object)) {
+        } else if (
+            punctuation === "," &&
+            (!local || head === "|...|") &&
+            (parent?.open === "[" || parent?.open === "(" || parent?.object)
+        ) {
             head = undefined;
+        } else if (head === "|" && punctuation === "|") {
+            // Only commas after the closing pipe can separate call arguments.
+            head = "|...|";
         } else if (depth === 0 && head === "LET" && punctuation === "=") {
             // A top-level binding can propagate RETURN from its right-hand side.
             head = undefined;
         } else {
-            head ??= keyword;
+            head ??= punctuation === "|" ? "|" : keyword;
         }
-        branch = head === "IF" && (keyword === "THEN" || keyword === "ELSE");
+        branch = !local && (keyword === "THEN" || keyword === "ELSE");
     };
     while (i < source.length) {
         const char = source[i] ?? "";
